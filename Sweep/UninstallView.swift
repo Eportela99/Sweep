@@ -13,28 +13,14 @@ struct UninstallView: View {
     }
 
     var body: some View {
-        NavigationSplitView {
-            List(apps, id: \.path, selection: $model.selection) { app in
-                HStack(spacing: 8) {
-                    AppIcon(path: app.path, size: 22)
-                    Text(app.name).lineLimit(1)
-                }
-            }
-            .searchable(text: $search, placement: .sidebar, prompt: "Find an app")
-            .navigationSplitViewColumnWidth(min: 230, ideal: 270)
-            .overlay { if model.isLoading && model.apps.isEmpty { ProgressView() } }
-        } detail: {
-            VStack(spacing: 0) {
-                if !shared.hasDiskAccess { DiskAccessNote().padding([.horizontal, .top], 16) }
-                if let plan = model.plan {
-                    planView(plan)
-                } else if model.selection != nil {
-                    ProgressView("Finding its files").frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    Text("Select an app to see everything it uses")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        Group {
+            if model.selection == nil { grid } else { details }
+        }
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                if model.selection != nil {
+                    Button { model.selection = nil } label: { Label("All Apps", systemImage: "chevron.left") }
+                        .help("Back to all apps")
                 }
             }
         }
@@ -62,57 +48,139 @@ struct UninstallView: View {
         }
     }
 
+    private var grid: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 118, maximum: 150), spacing: 12)], spacing: 12) {
+                ForEach(apps, id: \.path) { app in AppTile(app: app) { model.selection = app.path } }
+            }
+            .padding(24)
+        }
+        .searchable(text: $search, prompt: "Find an app")
+        .overlay {
+            if model.isLoading && model.apps.isEmpty {
+                ProgressView("Finding your apps")
+            } else if apps.isEmpty {
+                Text("No app called “\(search)”").font(.title3).foregroundStyle(.secondary)
+            }
+        }
+    }
+
     @ViewBuilder
-    private func planView(_ plan: UninstallPlan) -> some View {
-        HStack(spacing: 12) {
-            AppIcon(path: plan.app.path, size: 48)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(plan.app.name).font(.title2.bold())
+    private var details: some View {
+        if let plan = model.plan {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    header(plan).padding(.bottom, 8)
+                    if let blocker = plan.blocker { blockerCard(blocker) }
+                    files(plan)
+                }
+                .pageWidth()
+                .padding(.vertical, 24)
+            }
+            .safeAreaInset(edge: .bottom) { if plan.blocker == nil { actionBar(plan) } }
+        } else {
+            ProgressView("Finding its files").frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func header(_ plan: UninstallPlan) -> some View {
+        HStack(spacing: 18) {
+            AppIcon(path: plan.app.path, size: 88)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(plan.app.name).font(.system(.largeTitle, design: .rounded).weight(.semibold)).lineLimit(2)
                 Text("\(plan.bundle.size.map(sizeText) ?? "Size hidden") in \((plan.app.path as NSString).deletingLastPathComponent)")
-                    .foregroundStyle(.secondary)
+                    .font(.title3).foregroundStyle(.secondary)
             }
-            Spacer()
-            if !plan.files.isEmpty {
-                Toggle("Select all files", isOn: Binding(
-                    get: { plan.files.allSatisfy { model.ticked.contains($0.url.path) } },
-                    set: { model.setTicked(plan.files, $0) }))
+        }
+    }
+
+    private func blockerCard(_ blocker: UninstallBlocker) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: "hand.raised.fill").font(.title2).foregroundStyle(Color.caution).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 10) {
+                Text(blocker.text).fixedSize(horizontal: false, vertical: true)
+                if blocker.uninstaller != nil {
+                    Button("Open Its Uninstaller") { isHelperOff = !model.openOwnUninstaller() }.mainButton()
+                }
             }
+            Spacer(minLength: 0)
         }
         .padding(16)
+        .background(Color.caution.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    @ViewBuilder
+    private func files(_ plan: UninstallPlan) -> some View {
         if plan.files.isEmpty {
-            Text("No other files found")
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Text("No other files found").foregroundStyle(.secondary)
         } else {
-            List(plan.files) { item in
-                ItemRow(item: item, isTicked: Binding(
-                    get: { model.ticked.contains(item.url.path) },
-                    set: { model.setTicked([item], $0) })) { shared.reveal(item) }
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Files only \(plan.app.name) uses").font(.headline)
+                    Text(plan.blocker == nil ? "Sweep ticks the ones it is sure about." : "Scan for leftovers after uninstalling to clean what stays.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if plan.blocker == nil {
+                    Toggle("Select all", isOn: Binding(
+                        get: { plan.files.allSatisfy { model.ticked.contains($0.url.path) } },
+                        set: { model.setTicked(plan.files, $0) }))
+                }
             }
-            .listStyle(.inset)
+            LazyVStack(spacing: 0) {
+                ForEach(plan.files) { item in
+                    if item != plan.files.first { Divider().padding(.leading, 44) }
+                    ItemRow(item: item, isTicked: Binding(
+                        get: { plan.blocker == nil && model.ticked.contains(item.url.path) },
+                        set: { model.setTicked([item], $0) }), canTick: plan.blocker == nil) { shared.reveal(item) }
+                }
+            }
+            .card()
         }
-        Divider()
-        HStack {
-            if let blocker = plan.blocker {
-                Label(blocker.text, systemImage: "hand.raised.fill")
-                    .lineLimit(4)
-                    .frame(minWidth: 200, alignment: .leading)
-            } else {
-                Text("\(model.tickedFiles.isEmpty ? "The app only" : "The app and \(itemCountText(model.tickedFiles.count))"), \(totalText([plan.bundle] + model.tickedFiles))")
-                    .foregroundStyle(.secondary)
+    }
+
+    private func actionBar(_ plan: UninstallPlan) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(model.tickedFiles.isEmpty ? "The app only" : "The app and \(itemCountText(model.tickedFiles.count))").fontWeight(.medium)
+                Text(totalText([plan.bundle] + model.tickedFiles)).font(.callout).foregroundStyle(.secondary).monospacedDigit()
             }
             Spacer()
             if shared.isWorking { ProgressView().controlSize(.small) }
-            if plan.blocker?.uninstaller != nil {
-                Button("Open Its Uninstaller") { isHelperOff = !model.openOwnUninstaller() }
-            } else {
-                Button("Uninstall…") { isConfirming = true }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(plan.blocker != nil)
-            }
+            Button("Uninstall…") { isConfirming = true }.mainButton()
         }
+        .controlSize(.large)
         .disabled(shared.isBusy)
-        .padding(12)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .frame(maxWidth: 520)
+        .floatingPanel()
+        .padding(16)
+    }
+}
+
+private struct AppTile: View {
+    let app: KnownApp
+    let open: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: open) {
+            VStack(spacing: 8) {
+                AppIcon(path: app.path, size: 60)
+                Text(app.name)
+                    .font(.callout)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2, reservesSpace: true)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity)
+            .background(.primary.opacity(isHovered ? 0.07 : 0), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help(app.path)
     }
 }
 
@@ -128,7 +196,10 @@ struct ConfirmUninstallView: View {
         let hidden = files.filter { $0.size == nil }.count
         let staying = plan.files.count - files.count
         VStack(alignment: .leading, spacing: 12) {
-            Text("Uninstall \(plan.app.name)?").font(.title2.bold())
+            HStack(spacing: 12) {
+                AppIcon(path: plan.app.path, size: 44)
+                Text("Uninstall \(plan.app.name)?").font(.title2.bold())
+            }
             Text("Sweep moves the app and these files out of the way and keeps them, so you can undo. Space is freed (\(totalText([plan.bundle] + files))) only when you delete them from History.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -142,15 +213,7 @@ struct ConfirmUninstallView: View {
             if hidden > 0 {
                 PersonalNote("macOS hides what is inside \(itemCountText(hidden)), so Sweep can’t check for saves or documents")
             }
-            List([plan.bundle] + files) { item in
-                HStack {
-                    Text((item.url.path as NSString).abbreviatingWithTildeInPath)
-                        .lineLimit(1).truncationMode(.middle).help(item.url.path)
-                    Spacer()
-                    if item.confidence == .check { Text("Check this").foregroundStyle(.orange) }
-                    Text(item.size.map(sizeText) ?? "Size hidden").foregroundStyle(.secondary).monospacedDigit()
-                }
-            }
+            List([plan.bundle] + files) { ConfirmRow(item: $0) }
             .listStyle(.inset)
             HStack {
                 if staying > 0 {
@@ -158,22 +221,11 @@ struct ConfirmUninstallView: View {
                 }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(isOpen ? "Quit and Uninstall" : "Uninstall") { dismiss(); confirm() }.buttonStyle(.borderedProminent)
+                Button(isOpen ? "Quit and Uninstall" : "Uninstall") { dismiss(); confirm() }.mainButton()
             }
+            .controlSize(.large)
         }
         .padding(20)
-        .frame(width: 620, height: 440)
-    }
-}
-
-private struct AppIcon: View {
-    let path: String
-    let size: CGFloat
-
-    var body: some View {
-        Image(nsImage: NSWorkspace.shared.icon(forFile: path))
-            .resizable()
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
+        .frame(width: 620, height: 480)
     }
 }

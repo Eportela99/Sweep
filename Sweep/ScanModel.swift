@@ -7,7 +7,6 @@ final class ScanModel: ObservableObject {
     @Published private(set) var isScanning = false
     @Published private(set) var step = ""
     @Published private(set) var hasDiskAccess = DiskAccess.isGranted
-    @Published var selection: LeftoverGroup.ID?
     /// Paths ticked for cleaning. Nothing is ticked until the person does it.
     @Published private(set) var ticked: Set<String> = []
     @Published private(set) var records: [RemovalRecord] = []
@@ -26,16 +25,11 @@ final class ScanModel: ObservableObject {
 
     init() { reloadHistory() }
 
-    /// Selects the list of files that were kept, in place of an app.
-    static let leftAloneID = "left-alone"
-
-    var selectedGroup: LeftoverGroup? { report?.groups.first { $0.id == selection } }
-
     func scan() {
         guard !isBusy else { return }
         isScanning = true
         step = "Starting"
-        hasDiskAccess = DiskAccess.isGranted
+        refreshDiskAccess()
         Task {
             let report = await Task.detached(priority: .userInitiated) {
                 LeftoverScanner().scan { text in
@@ -50,7 +44,6 @@ final class ScanModel: ObservableObject {
     private func show(_ report: ScanReport) {
         self.report = report
         ticked.formIntersection(report.groups.flatMap(\.items).map(\.url.path))
-        if selectedGroup == nil, selection != Self.leftAloneID { selection = report.groups.first?.id }
     }
 
     // MARK: Choosing
@@ -150,6 +143,8 @@ final class ScanModel: ObservableObject {
     func reveal(_ item: LeftoverItem) {
         NSWorkspace.shared.activateFileViewerSelecting([item.url])
     }
+
+    func refreshDiskAccess() { hasDiskAccess = DiskAccess.isGranted }
 
     func openDiskAccessSettings() {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") else { return }

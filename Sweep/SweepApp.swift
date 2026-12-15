@@ -16,9 +16,9 @@ struct SweepApp: App {
             ContentView()
                 .environmentObject(model)
                 .environmentObject(uninstall)
-                .frame(minWidth: 760, minHeight: 480)
+                .frame(minWidth: 780, minHeight: 520)
         }
-        .defaultSize(width: 980, height: 640)
+        .defaultSize(width: 1040, height: 700)
         .commands {
             CommandGroup(after: .newItem) {
                 Button("Scan for Leftovers") { model.scan() }

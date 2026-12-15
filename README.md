@@ -18,7 +18,8 @@ You tick what to clean and confirm the list. Leftovers are never ticked for you.
 
 ## Requirements
 
-- macOS 13 or later, on Apple silicon or Intel
+- macOS 13 or later, on Apple silicon or Intel. One app covers both.
+- On macOS 26 and later the app uses Liquid Glass. Earlier versions get a frosted look with the same layout.
 - Xcode 16 or later to build it
 
 ## Build
@@ -45,7 +46,7 @@ swift run sweep-clean --undo <id> ["App Name"]  # put a cleaning back, or one ap
 
 ## Uninstalling an app
 
-Choose **Uninstall** at the top of the window and pick an app. Sweep lists every file that only this app uses. Files that carry the app's own ID or name are ticked. Files that only look related, contain saves or documents, or that macOS hides are not.
+Choose **Uninstall** in the sidebar and pick an app. Sweep lists every file that only this app uses. Files that carry the app's own ID or name are ticked. Files that only look related, contain saves or documents, or that macOS hides are not.
 
 - If the app is open, Sweep asks it to quit, and stops if it doesn't. It never forces an app to close.
 - If the app itself can't be moved, its files stay too.
