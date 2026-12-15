@@ -6,7 +6,15 @@ A Mac app that finds the files deleted apps leave behind.
 
 Dragging an app to the Trash leaves its settings, caches, logs and background items in your Library folders. Sweep compares those folders with the apps on your Mac and lists what no longer belongs to anything, grouped by app.
 
-**This is an early version. It only looks: it can't delete anything yet.**
+You tick what to clean and confirm the list. Nothing is ticked for you.
+
+## Cleaning and Undo
+
+- Cleaned files move to a holding folder, `~/Library/Application Support/Sweep/Removed`. They still take up space there.
+- **History** lists every cleaning. **Undo** puts files back where they were and never overwrites a newer file. **Delete** removes them for good, after asking.
+- Sweep scans again right before it moves anything. If an app was installed or opened in the meantime, its files stay.
+- Files that need an administrator password are listed but can't be cleaned yet.
+- A cleaned startup item that is already running keeps running until you log out.
 
 ## Requirements
 
@@ -23,12 +31,15 @@ xcodebuild -project Sweep.xcodeproj -scheme Sweep -configuration Release -destin
 
 If signing fails with "detritus not allowed", the build folder is inside a synced folder such as Documents. Use Xcode's default build location instead.
 
-There is also a command-line scanner:
+There are also command-line tools:
 
 ```sh
 cd SweepCore
 swift run sweep-scan            # what was found
 swift run sweep-scan --skipped  # also what was left alone, and why
+swift run sweep-clean "App Name"  # clean one app's leftovers, after asking
+swift run sweep-clean --history   # past cleanings
+swift run sweep-clean --undo <id> # put one back
 ```
 
 ## How it decides
@@ -42,15 +53,14 @@ Sweep leaves files alone when they belong to macOS, to an installed app, to anot
 
 ## Full Disk Access
 
-macOS hides some folders, such as app containers, from other apps. To let Sweep check them, turn it on in **System Settings > Privacy & Security > Full Disk Access**. Sweep works without it, but shows some sizes as hidden.
+macOS hides some folders, such as app containers, from other apps. To let Sweep check them, turn it on in **System Settings > Privacy & Security > Full Disk Access**. Sweep works without it, but shows some sizes as hidden and can't clean those folders.
 
 Locally built copies are signed for your Mac only, so macOS may ask for this again after each build.
 
 ## Planned
 
-- Clean selected leftovers, with Undo
 - Uninstall an app together with its files
-- History of what was removed
+- Clean files that need an administrator password
 
 ## Tests
 

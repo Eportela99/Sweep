@@ -3,6 +3,7 @@ import Foundation
 /// What is on this Mac, prepared for quick lookups.
 public struct Inventory: Sendable {
     public let apps: [KnownApp]
+    static let ownIdentifier = "com.elportela.Sweep"
     let systemNames: Set<String>
     let toolNames: Set<String>
 
@@ -47,7 +48,8 @@ public struct Inventory: Sendable {
         var vendors: [String: KnownApp] = [:], teams: [String: KnownApp] = [:]
         var groups: [String: KnownApp] = [:], companies: [String: KnownApp] = [:]
         var words: [String: KnownApp] = [:]
-        for app in installed {
+        // Sweep keeps its own files, but being open says nothing about its developer's other apps.
+        for app in installed where app.identifiers.first != Inventory.ownIdentifier {
             if let team = app.teamID { teams[team] = teams[team] ?? app }
             for group in app.appGroups { groups[EntryName(group).core.lowercased()] = app }
             for id in app.identifiers {

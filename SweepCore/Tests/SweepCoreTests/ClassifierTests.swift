@@ -80,6 +80,16 @@ final class ClassifierTests: XCTestCase {
         XCTAssertEqual(leftover("Sketcher")?.confidence, .check)
     }
 
+    func testSweepDoesNotHideItsDevelopersOtherApps() {
+        let classifier = Classifier(inventory: Inventory(apps: [
+            KnownApp(name: "Sweep", path: "/Applications/Sweep.app", identifiers: ["com.elportela.Sweep"], teamID: "ABCDE12345"),
+        ]))
+        XCTAssertEqual(classifier.classify("com.elportela.Sweep.plist"), .skip("Used by Sweep"))
+        for name in ["com.elportela.Painter.plist", "ABCDE12345.com.elportela.Painter"] {
+            guard case .leftover = classifier.classify(name) else { return XCTFail(name) }
+        }
+    }
+
     func testVendorFilesWithOddNames() {
         for name in ["NGL", "CSXS", ".ACCC_Lock", "com.adobe.Photoshop.plist", "Adobe Camera Raw Prefs"] {
             XCTAssertEqual(leftover(name)?.name, "Adobe", name)
