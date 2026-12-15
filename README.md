@@ -8,6 +8,8 @@
 
 ![macOS 13 or later](https://img.shields.io/badge/macOS-13%2B-0B7285) ![Apple silicon and Intel](https://img.shields.io/badge/Mac-Apple_silicon_%26_Intel-0B7285) ![Swift and SwiftUI](https://img.shields.io/badge/Swift-SwiftUI-F05138) ![No dependencies](https://img.shields.io/badge/dependencies-none-37875D) [![MIT license](https://img.shields.io/badge/license-MIT-66768A)](LICENSE)
 
+[![Download for Mac](https://img.shields.io/badge/Download_for_Mac-0B7285?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Eportela99/Sweep/releases/latest/download/Sweep.zip)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/leftovers-dark.png">
   <img src="docs/images/leftovers-light.png" alt="Sweep listing 1.03 GB of leftovers from four deleted apps">
@@ -41,18 +43,35 @@ Dragging an app to the Trash leaves its settings, caches, logs and background it
 
 <sub>The apps in these pictures are made up.</sub>
 
-## Get started
+## Install
 
-- macOS 13 or later, on Apple silicon or Intel. One app covers both.
-- On macOS 26 and later the app uses Liquid Glass. Earlier versions get a frosted look with the same layout.
-- Xcode 16 or later to build it
+Sweep needs macOS 13 or later, on Apple silicon or Intel. One app covers both. It uses Liquid Glass on macOS 26 and later, and a frosted look with the same layout before that.
 
-1. Download the code:
-   ```sh
-   git clone https://github.com/Eportela99/Sweep.git
-   ```
-2. Open `Sweep.xcodeproj` in Xcode and press Run.
-3. Press **Scan for Leftovers**.
+### With one command
+
+Open Terminal, paste this and press Return:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Eportela99/Sweep/main/install.sh | bash
+```
+
+It downloads the newest version, checks it, puts it in your Applications folder and opens it. Run it again to update. You can read [install.sh](install.sh) first to see what it does.
+
+### With the download button
+
+1. [Download Sweep.zip](https://github.com/Eportela99/Sweep/releases/latest/download/Sweep.zip), open it and drag **Sweep** to your Applications folder.
+2. Open Sweep. macOS stops it the first time, because the app is not notarized by Apple.
+3. Go to **System Settings > Privacy & Security**, scroll down and press **Open Anyway**. You only do this once for each version.
+
+### From the source code
+
+You need Xcode 16 or later.
+
+```sh
+git clone https://github.com/Eportela99/Sweep.git
+```
+
+Open `Sweep.xcodeproj` and press Run.
 
 <details>
 <summary>Build from the command line</summary>
@@ -69,7 +88,7 @@ If signing fails with "detritus not allowed", the build folder is inside a synce
 
 macOS hides some folders, such as app containers, from other apps. To let Sweep check them, turn it on in **System Settings > Privacy & Security > Full Disk Access**. Sweep works without it, but shows some sizes as hidden and can't clean those folders.
 
-Locally built copies are signed for your Mac only, so macOS may ask for this again after each build.
+macOS may ask for this again after you update or rebuild Sweep.
 
 ## How it works
 
