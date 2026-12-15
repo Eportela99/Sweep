@@ -14,8 +14,7 @@ You tick what to clean and confirm the list. Leftovers are never ticked for you.
 - **History** lists every cleaning. **Undo** puts files back where they were and never overwrites a newer file. **Delete** removes them for good, after asking. Both work on a whole cleaning or on one app in it.
 - Sweep warns when a leftover seems to contain game saves or documents. It goes by file and folder names, so it can miss some.
 - Sweep scans again right before it moves anything. If an app was installed or opened in the meantime, its files stay.
-- Files that need an administrator password are listed but can't be cleaned yet.
-- A cleaned startup item that is already running keeps running until you log out.
+- Startup items and background services are stopped before their files move, and started again by Undo.
 
 ## Requirements
 
@@ -52,7 +51,15 @@ Choose **Uninstall** at the top of the window and pick an app. Sweep lists every
 - If the app itself can't be moved, its files stay too.
 - The app goes to the same holding folder, so **Undo** in History brings it back.
 - Files that other installed apps may use are not listed, such as folders shared by one developer's apps.
-- Apps that need an administrator password can be viewed but not uninstalled yet. Apple's apps and Steam games are not listed.
+- Sweep won't uninstall apps that add a login screen plugin or have an active system extension. Those need their own uninstaller, or Finder. Sweep can clean up afterwards.
+- Audio and kernel drivers are named but left in place.
+- Apple's apps and Steam games are not listed.
+
+## Administrator password
+
+Apps from an installer or the App Store, and files in the system-wide Library, belong to the system. To move them, macOS shows its own password window, once per cleaning. Sweep never sees or stores the password, and saying no changes nothing.
+
+The password runs one short script, built in `AdminMove.swift`. It can only move files into `/Library/Application Support/Sweep/Removed`, put them back where they came from, or delete them from there, and stop or start the background services among them. That folder belongs to the administrator, so another program can't swap a file before you undo.
 
 ## How it decides
 
@@ -68,10 +75,6 @@ Sweep leaves files alone when they belong to macOS, to an installed app, to anot
 macOS hides some folders, such as app containers, from other apps. To let Sweep check them, turn it on in **System Settings > Privacy & Security > Full Disk Access**. Sweep works without it, but shows some sizes as hidden and can't clean those folders.
 
 Locally built copies are signed for your Mac only, so macOS may ask for this again after each build.
-
-## Planned
-
-- Clean files and uninstall apps that need an administrator password
 
 ## Tests
 

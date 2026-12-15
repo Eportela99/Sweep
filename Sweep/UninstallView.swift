@@ -49,7 +49,6 @@ struct UninstallView: View {
 
     @ViewBuilder
     private func planView(_ plan: UninstallPlan) -> some View {
-        let available = plan.files.filter { !$0.needsAdmin }
         HStack(spacing: 12) {
             AppIcon(path: plan.app.path, size: 48)
             VStack(alignment: .leading, spacing: 3) {
@@ -58,10 +57,10 @@ struct UninstallView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            if !available.isEmpty {
+            if !plan.files.isEmpty {
                 Toggle("Select all files", isOn: Binding(
-                    get: { available.allSatisfy { model.ticked.contains($0.url.path) } },
-                    set: { model.setTicked(available, $0) }))
+                    get: { plan.files.allSatisfy { model.ticked.contains($0.url.path) } },
+                    set: { model.setTicked(plan.files, $0) }))
             }
         }
         .padding(16)
@@ -79,18 +78,23 @@ struct UninstallView: View {
         }
         Divider()
         HStack {
-            if plan.bundle.needsAdmin {
-                Label("\(plan.app.name) needs an administrator password, which Sweep can’t use yet", systemImage: "lock.fill")
-                    .foregroundStyle(.secondary)
+            if let blocker = plan.blocker {
+                Label(blocker.text, systemImage: "hand.raised.fill")
+                    .lineLimit(4)
+                    .frame(minWidth: 200, alignment: .leading)
             } else {
                 Text("\(model.tickedFiles.isEmpty ? "The app only" : "The app and \(itemCountText(model.tickedFiles.count))"), \(totalText([plan.bundle] + model.tickedFiles))")
                     .foregroundStyle(.secondary)
             }
             Spacer()
             if shared.isWorking { ProgressView().controlSize(.small) }
-            Button("Uninstall…") { isConfirming = true }
-                .buttonStyle(.borderedProminent)
-                .disabled(plan.bundle.needsAdmin)
+            if let own = plan.blocker?.uninstaller {
+                Button("Open Its Uninstaller") { NSWorkspace.shared.open(own) }
+            } else {
+                Button("Uninstall…") { isConfirming = true }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(plan.blocker != nil)
+            }
         }
         .disabled(shared.isBusy)
         .padding(12)
@@ -114,6 +118,11 @@ struct ConfirmUninstallView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if isOpen { Label("\(plan.app.name) is open. Sweep will ask it to quit first.", systemImage: "info.circle") }
+            if ([plan.bundle] + files).contains(where: \.needsAdmin) { PasswordNote() }
+            if !plan.drivers.isEmpty {
+                Label("Sweep leaves its driver in place: \(plan.drivers.joined(separator: ", "))", systemImage: "info.circle")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if !personal.isEmpty { PersonalNote("These files contain \(PersonalFiles.describe(personal))") }
             if hidden > 0 {
                 PersonalNote("macOS hides what is inside \(itemCountText(hidden)), so Sweep can’t check for saves or documents")

@@ -5,10 +5,14 @@ public struct UninstallPlan: Sendable {
     public let app: KnownApp
     public let bundle: LeftoverItem
     public let files: [LeftoverItem]
+    /// Why Sweep should not uninstall this app itself.
+    public let blocker: UninstallBlocker?
+    /// Drivers of this app that Sweep leaves in place.
+    public let drivers: [String]
 
-    /// Worth ticking from the start: a sure match, nothing personal inside, and no password needed.
+    /// Worth ticking from the start: a sure match with nothing personal inside.
     public var suggested: Set<String> {
-        Set(files.filter { $0.confidence == .strong && $0.personal.isEmpty && $0.size != nil && !$0.needsAdmin }.map(\.url.path))
+        Set(files.filter { $0.confidence == .strong && $0.personal.isEmpty && $0.size != nil }.map(\.url.path))
     }
 }
 
@@ -38,6 +42,8 @@ public struct Uninstaller: Sendable {
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
+    private static let serviceLocations: Set<String> = ["Startup item", "Background service", "System helper"]
+
     /// Finds the app's files by asking what would become a leftover without it.
     /// Anything another installed app also has a claim on stays out of the list.
     public func plan(for app: KnownApp, inventory: Inventory) -> UninstallPlan {
@@ -51,7 +57,9 @@ public struct Uninstaller: Sendable {
             .map { item -> LeftoverItem in
                 let reason = claims[item.url.path] ?? item.reason
                 // The scan is unsure about plain names, but here the app is known: "VLC" belongs to VLC.
+                // Services nothing else claims would only keep failing, or keep running, without it.
                 let isExact = reason == "Used by \(app.name)"
+                    || Self.serviceLocations.contains(item.location)
                     || ownNames.contains(Names.normalize(EntryName(item.url.lastPathComponent).core))
                 return LeftoverItem(url: item.url, location: item.location, size: item.size, modified: item.modified,
                                     confidence: isExact ? .strong : .check, reason: reason,
@@ -64,12 +72,19 @@ public struct Uninstaller: Sendable {
         let bundle = LeftoverItem(url: URL(fileURLWithPath: app.path), location: "App", size: facts.size,
                                   modified: facts.modified, confidence: .strong, reason: "The app itself",
                                   needsAdmin: facts.needsAdmin, personal: [])
-        return UninstallPlan(app: app, bundle: bundle, files: files)
+        return UninstallPlan(app: app, bundle: bundle, files: files, blocker: SystemParts.blocker(for: app, files: files),
+                             drivers: SystemParts.drivers(of: app))
     }
 
-    /// Looks at the Mac again first, and only moves chosen files that the fresh plan still lists.
-    public func uninstall(_ app: KnownApp, files chosen: Set<String>) throws -> CleanResult {
-        try uninstall(app, files: chosen, inventory: InventoryBuilder.build(), isRunning: !Self.running(app).isEmpty)
+    /// Asks the app to quit, looks at the Mac again, and only moves chosen files that the fresh plan still lists.
+    public func uninstall(_ app: KnownApp, files chosen: Set<String>) async throws -> CleanResult {
+        // Startup items can reopen the app as soon as it quits, so they stop first.
+        let agents = LaunchAgents.stop(Array(chosen))
+        defer { LaunchAgents.start(agents) }
+        guard await Self.quit(app) else {
+            throw Problem("\(app.name) is still open. It may be asking about unsaved work. Quit it and try again. Nothing was changed.")
+        }
+        return try uninstall(app, files: chosen, inventory: InventoryBuilder.build(), isRunning: !Self.running(app).isEmpty)
     }
 
     func uninstall(_ app: KnownApp, files chosen: Set<String>, inventory: Inventory, isRunning: Bool) throws -> CleanResult {
@@ -79,9 +94,7 @@ public struct Uninstaller: Sendable {
         }
         if isRunning { throw Problem("\(app.name) is open. Quit it and try again. Nothing was changed.") }
         let plan = plan(for: current, inventory: inventory)
-        if plan.bundle.needsAdmin {
-            throw Problem("\(app.name) needs an administrator password, which Sweep can’t use yet. Nothing was changed.")
-        }
+        if let blocker = plan.blocker { throw Problem(blocker.text + " Nothing was changed.") }
         let files = plan.files.filter { chosen.contains($0.url.path) }
         let record = try store.hold(([plan.bundle] + files).map { (app: current.name, item: $0) }, firstIsRequired: true)
         return CleanResult(record: record, noLongerLeftovers: chosen.subtracting(files.map(\.url.path)).sorted(),
@@ -102,7 +115,7 @@ public struct Uninstaller: Sendable {
 
     /// Asks the app to quit, as if the person had chosen Quit. Never forces it,
     /// so an app with unsaved work can still ask about it. Returns whether it closed.
-    public static func quit(_ app: KnownApp, timeout: TimeInterval = 15) async -> Bool {
+    static func quit(_ app: KnownApp, timeout: TimeInterval = 15) async -> Bool {
         running(app).forEach { $0.terminate() }
         let deadline = Date().addingTimeInterval(timeout)
         while !running(app).isEmpty {

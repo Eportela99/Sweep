@@ -61,7 +61,7 @@ final class ScanModel: ObservableObject {
     }
 
     func setTicked(_ items: [LeftoverItem], _ on: Bool) {
-        let paths = items.filter { !$0.needsAdmin }.map(\.url.path)
+        let paths = items.map(\.url.path)
         if on { ticked.formUnion(paths) } else { ticked.subtract(paths) }
     }
 

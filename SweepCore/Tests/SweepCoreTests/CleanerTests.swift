@@ -5,7 +5,9 @@ import XCTest
 final class CleanerTests: XCTestCase {
     private var base: URL!
     private var library: URL { base.appendingPathComponent("Library") }
-    private var store: RemovalStore { RemovalStore(root: base.appendingPathComponent("Removed")) }
+    private var store: RemovalStore {
+        RemovalStore(root: base.appendingPathComponent("Removed"), systemRoot: base.appendingPathComponent("System/Removed"), shell: .unavailable)
+    }
     private var cleaner: Cleaner {
         Cleaner(scanner: LeftoverScanner(locations: [ScanLocation("Test", library.path)]), store: store)
     }

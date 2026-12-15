@@ -215,8 +215,6 @@ private struct GroupView: View {
     @EnvironmentObject private var model: ScanModel
     let group: LeftoverGroup
 
-    private var available: [LeftoverItem] { group.items.filter { !$0.needsAdmin } }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
@@ -225,12 +223,10 @@ private struct GroupView: View {
                      ? "These files match an app that is no longer on this Mac."
                      : "Look at these before deciding. Something about the match is uncertain.")
                     .foregroundStyle(.secondary)
-                if !available.isEmpty {
-                    Toggle("Select all", isOn: Binding(
-                        get: { available.allSatisfy { model.ticked.contains($0.url.path) } },
-                        set: { model.setTicked(available, $0) }))
-                        .padding(.top, 6)
-                }
+                Toggle("Select all", isOn: Binding(
+                    get: { group.items.allSatisfy { model.ticked.contains($0.url.path) } },
+                    set: { model.setTicked(group.items, $0) }))
+                    .padding(.top, 6)
             }
             .padding(16)
             List(group.items) { item in
@@ -253,13 +249,12 @@ struct ItemRow: View {
         HStack(alignment: .top, spacing: 12) {
             Toggle("Select \(item.url.lastPathComponent)", isOn: $isTicked)
                 .labelsHidden()
-                .disabled(item.needsAdmin)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(item.url.lastPathComponent).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
                     if item.needsAdmin {
                         Image(systemName: "lock.fill").font(.caption).foregroundStyle(.secondary)
-                            .help("This needs an administrator password, which Sweep can’t use yet")
+                            .help("macOS will ask for an administrator password to move this")
                             .accessibilityLabel("Needs an administrator password")
                     }
                 }
@@ -306,6 +301,7 @@ private struct ConfirmView: View {
             ForEach(groups.filter { !$0.personal.isEmpty }) { group in
                 PersonalNote("\(group.name) contains \(PersonalFiles.describe(group.personal))")
             }
+            if items.contains(where: \.needsAdmin) { PasswordNote() }
             if hidden > 0 {
                 PersonalNote("macOS hides what is inside \(itemCountText(hidden)), so Sweep can’t check for saves or documents")
             }
@@ -333,6 +329,12 @@ private struct ConfirmView: View {
         }
         .padding(20)
         .frame(width: 620, height: 440)
+    }
+}
+
+struct PasswordNote: View {
+    var body: some View {
+        Label("macOS will ask for an administrator password. Sweep never sees it.", systemImage: "lock.fill")
     }
 }
 

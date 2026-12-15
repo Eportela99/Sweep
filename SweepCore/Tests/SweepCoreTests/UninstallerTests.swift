@@ -6,7 +6,9 @@ final class UninstallerTests: XCTestCase {
     private var base: URL!
     private let files = FileManager.default
     private var library: String { base.path + "/Library" }
-    private var store: RemovalStore { RemovalStore(root: base.appendingPathComponent("Removed")) }
+    private var store: RemovalStore {
+        RemovalStore(root: base.appendingPathComponent("Removed"), systemRoot: base.appendingPathComponent("System/Removed"), shell: .unavailable)
+    }
     private var uninstaller: Uninstaller {
         var value = Uninstaller(scanner: LeftoverScanner(locations: [ScanLocation("Test", library)]), store: store)
         value.home = base.path

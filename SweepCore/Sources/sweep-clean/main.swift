@@ -42,7 +42,7 @@ do {
         guard !groups.isEmpty else { fail("No leftovers found for “\(name)”") }
         let items = groups.flatMap(\.items)
         for item in items {
-            print("\(item.size.map { format.string(fromByteCount: $0) } ?? "size hidden")  \(item.url.path)\n    \(item.reason)")
+            print("\(item.size.map { format.string(fromByteCount: $0) } ?? "size hidden")  \(item.url.path)\(item.needsAdmin ? "  (needs a password)" : "")\n    \(item.reason)")
         }
         let personal = groups.reduce(into: Set<PersonalFiles>()) { $0.formUnion($1.personal) }
         if !personal.isEmpty { print("Warning: these contain \(PersonalFiles.describe(personal))") }

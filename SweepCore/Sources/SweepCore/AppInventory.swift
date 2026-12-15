@@ -21,7 +21,7 @@ public enum InventoryBuilder {
             // Skip helpers inside an app that was already read.
             if roots.contains(where: { path.hasPrefix($0 + "/") }) { continue }
             // An uninstalled app that Sweep still holds is not on this Mac any more.
-            if path.hasPrefix(RemovalStore.ownFolder.path + "/") { continue }
+            if [RemovalStore.ownFolder, RemovalStore.systemFolder].contains(where: { path.hasPrefix($0.path + "/") }) { continue }
             // Windows apps that Parallels lists here are not Mac apps.
             if path.contains(" (Parallels)/") { continue }
             // Games that Steam installs live in its own folder, and that is their proper home.

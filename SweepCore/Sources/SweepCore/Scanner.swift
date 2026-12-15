@@ -31,7 +31,7 @@ public struct LeftoverScanner: Sendable {
             }
             for entry in entries.sorted() {
                 let path = location.path + "/" + entry
-                if nested.contains(path) || path == RemovalStore.ownFolder.path { continue }
+                if nested.contains(path) || path == RemovalStore.ownFolder.path || path == RemovalStore.systemFolder.path { continue }
 
                 var verdict = classifier.classify(entry, acceptsPlainNames: location.acceptsPlainNames)
                 if verdict == .unidentified, let owner = Self.containerOwner(path) {

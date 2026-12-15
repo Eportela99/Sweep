@@ -48,7 +48,7 @@ final class UninstallModel: ObservableObject {
     }
 
     func setTicked(_ items: [LeftoverItem], _ on: Bool) {
-        let paths = items.filter { !$0.needsAdmin }.map(\.url.path)
+        let paths = items.map(\.url.path)
         if on { ticked.formUnion(paths) } else { ticked.subtract(paths) }
     }
 
@@ -57,23 +57,15 @@ final class UninstallModel: ObservableObject {
         let files = ticked
         shared.isWorking = true
         Task {
-            let outcome: Result<CleanResult, Error>?
-            if await Uninstaller.quit(app) {
-                outcome = await Task.detached(priority: .userInitiated) {
-                    Result { try Uninstaller().uninstall(app, files: files) }
+            do {
+                let result = try await Task.detached(priority: .userInitiated) {
+                    try await Uninstaller().uninstall(app, files: files)
                 }.value
-            } else {
-                outcome = nil
-            }
-            shared.isWorking = false
-            switch outcome {
-            case nil:
-                shared.notice = .init(title: "\(app.name) is still open",
-                                      text: "It may be asking about unsaved work. Quit it and try again. Nothing was changed.")
-            case .failure(let error):
-                shared.notice = .init(title: "\(app.name) was not uninstalled", text: error.localizedDescription)
-            case .success(let result):
+                shared.isWorking = false
                 shared.finishUninstall(of: app, result)
+            } catch {
+                shared.isWorking = false
+                shared.notice = .init(title: "\(app.name) was not uninstalled", text: error.localizedDescription)
             }
             load()
         }
