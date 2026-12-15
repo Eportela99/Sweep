@@ -1,30 +1,61 @@
+<div align="center">
+
 <img src="Sweep/Assets.xcassets/AppIcon.appiconset/icon_256.png" width="128" alt="Sweep icon">
 
 # Sweep
 
-A Mac app that finds the files deleted apps leave behind, and uninstalls apps together with their files.
+**Finds and removes the files deleted apps leave behind.**
 
-Dragging an app to the Trash leaves its settings, caches, logs and background items in your Library folders. Sweep compares those folders with the apps on your Mac and lists what no longer belongs to anything, grouped by app.
+![macOS 13 or later](https://img.shields.io/badge/macOS-13%2B-0B7285) ![Apple silicon and Intel](https://img.shields.io/badge/Mac-Apple_silicon_%26_Intel-0B7285) ![Swift and SwiftUI](https://img.shields.io/badge/Swift-SwiftUI-F05138) ![No dependencies](https://img.shields.io/badge/dependencies-none-37875D)
 
-You tick what to clean and confirm the list. Leftovers are never ticked for you.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/leftovers-dark.png">
+  <img src="docs/images/leftovers-light.png" alt="Sweep listing 1.03 GB of leftovers from four deleted apps">
+</picture>
 
-## Cleaning and Undo
+</div>
 
-- Cleaned files move to a holding folder, `~/Library/Application Support/Sweep/Removed`. They still take up space there.
-- **History** lists every cleaning. **Undo** puts files back where they were and never overwrites a newer file. **Delete** removes them for good, after asking. Both work on a whole cleaning or on one app in it.
-- Sweep warns when a leftover seems to contain game saves or documents. It goes by file and folder names, so it can miss some.
-- Sweep scans again right before it moves anything. If an app was installed or opened in the meantime, its files stay.
-- Startup items and background services are stopped before their files move, and started again by Undo.
+Dragging an app to the Trash leaves its settings, caches, logs and background items in your Library folders. Sweep compares those folders with the apps on your Mac, shows what no longer belongs to anything, and cleans only what you choose.
 
-## Requirements
+## What it does
+
+- **Finds leftovers** and groups them by the app they came from.
+- **Uninstalls apps** together with the files only they use.
+- **Asks first.** Leftovers are never ticked for you, and you confirm the list before anything moves.
+- **Can undo.** Files go to a holding folder, not straight to deletion.
+- **Warns you** when files seem to contain game saves or documents.
+- **Explains itself.** Every file shows why it was listed, and everything left alone shows why too.
+
+## Screenshots
+
+| Pick an app to uninstall | See every file that goes with it |
+|---|---|
+| <picture>  <source media="(prefers-color-scheme: dark)" srcset="docs/images/uninstall-dark.png">  <img src="docs/images/uninstall-light.png" alt="A grid of installed apps"></picture> | <picture>  <source media="(prefers-color-scheme: dark)" srcset="docs/images/uninstall-app-dark.png">  <img src="docs/images/uninstall-app-light.png" alt="An app with its files, ticked and ready to uninstall"></picture> |
+
+**Undo a cleaning from History, or delete it for good**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/history-dark.png">
+  <img src="docs/images/history-light.png" alt="Past cleanings with Undo and Delete buttons">
+</picture>
+
+<sub>The apps in these pictures are made up.</sub>
+
+## Get started
 
 - macOS 13 or later, on Apple silicon or Intel. One app covers both.
 - On macOS 26 and later the app uses Liquid Glass. Earlier versions get a frosted look with the same layout.
 - Xcode 16 or later to build it
 
-## Build
+1. Download the code:
+   ```sh
+   git clone https://github.com/Eportela99/Sweep.git
+   ```
+2. Open `Sweep.xcodeproj` in Xcode and press Run.
+3. Press **Scan for Leftovers**.
 
-Open `Sweep.xcodeproj` in Xcode and press Run, or use the command line:
+<details>
+<summary>Build from the command line</summary>
 
 ```sh
 xcodebuild -project Sweep.xcodeproj -scheme Sweep -configuration Release -destination 'generic/platform=macOS' build
@@ -32,19 +63,25 @@ xcodebuild -project Sweep.xcodeproj -scheme Sweep -configuration Release -destin
 
 If signing fails with "detritus not allowed", the build folder is inside a synced folder such as Documents. Use Xcode's default build location instead.
 
-There are also command-line tools:
+</details>
 
-```sh
-cd SweepCore
-swift run sweep-scan            # what was found
-swift run sweep-scan --skipped  # also what was left alone, and why
-swift run sweep-scan --app "App Name"  # what uninstalling an app would remove
-swift run sweep-clean "App Name"  # clean one app's leftovers, after asking
-swift run sweep-clean --history   # past cleanings
-swift run sweep-clean --undo <id> ["App Name"]  # put a cleaning back, or one app of it
-```
+### Full Disk Access
 
-## Uninstalling an app
+macOS hides some folders, such as app containers, from other apps. To let Sweep check them, turn it on in **System Settings > Privacy & Security > Full Disk Access**. Sweep works without it, but shows some sizes as hidden and can't clean those folders.
+
+Locally built copies are signed for your Mac only, so macOS may ask for this again after each build.
+
+## How it works
+
+### Cleaning and Undo
+
+- Cleaned files move to a holding folder, `~/Library/Application Support/Sweep/Removed`. They still take up space there.
+- **History** lists every cleaning. **Undo** puts files back where they were and never overwrites a newer file. **Delete** removes them for good, after asking. Both work on a whole cleaning or on one app in it.
+- Sweep warns when a leftover seems to contain game saves or documents. It goes by file and folder names, so it can miss some.
+- Sweep scans again right before it moves anything. If an app was installed or opened in the meantime, its files stay.
+- Startup items and background services are stopped before their files move, and started again by Undo.
+
+### Uninstalling an app
 
 Choose **Uninstall** in the sidebar and pick an app. Sweep lists every file that only this app uses. Files that carry the app's own ID or name are ticked. Files that only look related, contain saves or documents, or that macOS hides are not.
 
@@ -57,13 +94,7 @@ Choose **Uninstall** in the sidebar and pick an app. Sweep lists every file that
 - Audio and kernel drivers are named but left in place.
 - Apple's apps and Steam games are not listed.
 
-## Administrator password
-
-Apps from an installer or the App Store, and files in the system-wide Library, belong to the system. To move them, macOS shows its own password window, once per cleaning. Sweep never sees or stores the password, and saying no changes nothing.
-
-The password runs one short script, built in `AdminMove.swift`. It can only move files into `/Library/Application Support/Sweep/Removed`, put them back where they came from, or delete them from there, and stop or start the background services among them. That folder belongs to the administrator, so another program can't swap a file before you undo.
-
-## How it decides
+### How it decides
 
 | Label | Meaning |
 |---|---|
@@ -72,14 +103,45 @@ The password runs one short script, built in `AdminMove.swift`. It can only move
 
 Sweep leaves files alone when they belong to macOS, to an installed app, to another app from the same developer, or to a library or tool that many apps share. This means it can miss leftovers when you removed one app but kept another from the same developer. Everything it kept is listed under **Left alone**, with the reason.
 
-## Full Disk Access
+### Administrator password
 
-macOS hides some folders, such as app containers, from other apps. To let Sweep check them, turn it on in **System Settings > Privacy & Security > Full Disk Access**. Sweep works without it, but shows some sizes as hidden and can't clean those folders.
+Apps from an installer or the App Store, and files in the system-wide Library, belong to the system. To move them, macOS shows its own password window, once per cleaning. Sweep never sees or stores the password, and saying no changes nothing.
 
-Locally built copies are signed for your Mac only, so macOS may ask for this again after each build.
+The password runs one short script, built in `AdminMove.swift`. It can only move files into `/Library/Application Support/Sweep/Removed`, put them back where they came from, or delete them from there, and stop or start the background services among them. That folder belongs to the administrator, so another program can't swap a file before you undo.
 
-## Tests
+## For developers
+
+The app and the engine are separate. `SweepCore` does the work and has no windows, so it can be tested and used from the command line.
+
+| Folder | What is inside |
+|---|---|
+| `Sweep/` | The app: pages, colors and what is on screen |
+| `SweepCore/Sources/SweepCore/Scanning` | Finds apps and files, and decides who owns what |
+| `SweepCore/Sources/SweepCore/Cleaning` | Moves files, undo, history and the password step |
+| `SweepCore/Sources/SweepCore/Uninstalling` | Removes an app with its files |
+| `SweepCore/Tests` | Automatic checks |
+
+Run the tests:
 
 ```sh
 cd SweepCore && swift test
 ```
+
+<details>
+<summary>Command-line tools</summary>
+
+```sh
+cd SweepCore
+swift run sweep-scan            # what was found
+swift run sweep-scan --skipped  # also what was left alone, and why
+swift run sweep-scan --app "App Name"  # what uninstalling an app would remove
+swift run sweep-clean "App Name"  # clean one app's leftovers, after asking
+swift run sweep-clean --history   # past cleanings
+swift run sweep-clean --undo <id> ["App Name"]  # put a cleaning back, or one app of it
+```
+
+</details>
+
+---
+
+<div align="center">Developed by Enrique P.F</div>
