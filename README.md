@@ -43,11 +43,21 @@ Dragging an app to the Trash leaves its settings, caches, logs and background it
 
 <sub>The apps in these pictures are made up.</sub>
 
-## Install
+## Run or install
 
 Sweep needs macOS 13 or later, on Apple silicon or Intel. One app covers both. It uses Liquid Glass on macOS 26 and later, and a frosted look with the same layout before that.
 
-### With one command
+### Run it without installing
+
+Open Terminal, paste this and press Return:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Eportela99/Sweep/main/run.sh | bash
+```
+
+Sweep opens from a temporary folder, and the app is deleted when you quit it. Keep the Terminal window open until then. Files you clean stay in Sweep's holding folder, so you can still undo the next time you run or install it.
+
+### Install with one command
 
 Open Terminal, paste this and press Return:
 
@@ -57,13 +67,13 @@ curl -fsSL https://raw.githubusercontent.com/Eportela99/Sweep/main/install.sh | 
 
 It downloads the newest version, checks it, puts it in your Applications folder and opens it. Run it again to update. You can read [install.sh](install.sh) first to see what it does.
 
-### With the download button
+### Install with the download button
 
 1. [Download Sweep.zip](https://github.com/Eportela99/Sweep/releases/latest/download/Sweep.zip), open it and drag **Sweep** to your Applications folder.
 2. Open Sweep. macOS stops it the first time, because the app is not notarized by Apple.
 3. Go to **System Settings > Privacy & Security**, scroll down and press **Open Anyway**. You only do this once for each version.
 
-### From the source code
+### Build it from the source code
 
 You need Xcode 16 or later.
 
