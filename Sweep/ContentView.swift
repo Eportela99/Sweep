@@ -4,10 +4,18 @@ import SweepCore
 struct ContentView: View {
     @EnvironmentObject private var model: ScanModel
     @State private var showsHistory = false
+    @State private var mode = Mode.leftovers
+
+    private enum Mode: String, CaseIterable {
+        case leftovers = "Leftovers"
+        case uninstall = "Uninstall"
+    }
 
     var body: some View {
         Group {
-            if let report = model.report {
+            if mode == .uninstall {
+                UninstallView()
+            } else if let report = model.report {
                 ResultsView(report: report)
             } else {
                 StartView()
@@ -17,11 +25,18 @@ struct ContentView: View {
         // The History sheet shows its own messages while it is open.
         .modifier(NoticeAlert(isActive: !showsHistory))
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("Show", selection: $mode) {
+                    ForEach(Mode.allCases, id: \.self) { Text($0.rawValue) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button { showsHistory = true } label: { Label("History", systemImage: "clock.arrow.circlepath") }
                     .help("See what was cleaned, undo it, or delete it for good")
             }
-            if model.report != nil {
+            if mode == .leftovers, model.report != nil {
                 ToolbarItem(placement: .primaryAction) {
                     if model.isBusy {
                         ProgressView().controlSize(.small)
@@ -65,7 +80,7 @@ private struct StartView: View {
     }
 }
 
-private struct DiskAccessNote: View {
+struct DiskAccessNote: View {
     @EnvironmentObject private var model: ScanModel
 
     var body: some View {
@@ -229,7 +244,7 @@ private struct GroupView: View {
     }
 }
 
-private struct ItemRow: View {
+struct ItemRow: View {
     let item: LeftoverItem
     @Binding var isTicked: Bool
     let reveal: () -> Void
@@ -341,7 +356,7 @@ private func groupSizeText(_ group: LeftoverGroup) -> String {
 }
 
 /// The size of several files, saying so when part of it is hidden.
-private func totalText(_ items: [LeftoverItem]) -> String {
+func totalText(_ items: [LeftoverItem]) -> String {
     let total = items.reduce(Int64(0)) { $0 + ($1.size ?? 0) }
     guard items.contains(where: { $0.size == nil }) else { return sizeText(total) }
     return total == 0 ? "hidden size" : "at least \(sizeText(total))"

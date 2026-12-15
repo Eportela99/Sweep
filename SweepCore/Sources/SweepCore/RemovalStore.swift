@@ -21,6 +21,9 @@ public struct RemovedEntry: Identifiable, Sendable, Hashable, Codable {
     public internal(set) var personal: Set<PersonalFiles>?
 
     var name: String { (originalPath as NSString).lastPathComponent }
+    public var isApp: Bool { name.hasSuffix(".app") }
+    /// A held app gets another ending, so macOS doesn't offer to open it.
+    var heldName: String { isApp ? name + ".held" : name }
 }
 
 /// Everything moved by one cleaning.
@@ -43,7 +46,8 @@ public struct RemovalRecord: Identifiable, Sendable, Hashable, Codable {
 
 /// Holds cleaned files until they are put back or deleted for good, and remembers both.
 ///
-/// Layout: `<root>/<record id>/record.json` and `<root>/<record id>/files/<entry id>/<original name>`.
+/// Layout: `<root>/<record id>/record.json` and `<root>/<record id>/files/<entry id>/<original name>`,
+/// with `.held` added to the name of an app.
 public struct RemovalStore: Sendable {
     public let root: URL
 
@@ -63,7 +67,8 @@ public struct RemovalStore: Sendable {
 
     /// Moves items into the holding folder. The plan is saved before the first file moves,
     /// so an interrupted cleaning can still be undone.
-    func hold(_ items: [(app: String, item: LeftoverItem)]) throws -> RemovalRecord {
+    /// With `firstIsRequired`, the rest stays put when the first item can't be moved.
+    func hold(_ items: [(app: String, item: LeftoverItem)], firstIsRequired: Bool = false) throws -> RemovalRecord {
         var record = RemovalRecord(id: UUID(), date: Date(), entries: items.enumerated().map { index, pair in
             RemovedEntry(id: index, app: pair.app, originalPath: pair.item.url.path, size: pair.item.size, status: .held,
                          personal: pair.item.size == nil ? nil : pair.item.personal)
@@ -72,6 +77,9 @@ public struct RemovalStore: Sendable {
         for index in record.entries.indices {
             let entry = record.entries[index]
             do {
+                if firstIsRequired, index > 0, record.entries[0].status == .failed {
+                    throw Problem("Not moved, because \(record.entries[0].name) could not be moved")
+                }
                 if items[index].item.needsAdmin { throw Problem("Needs an administrator password, which Sweep can’t use yet") }
                 let target = heldURL(entry, in: record)
                 try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -132,7 +140,7 @@ public struct RemovalStore: Sendable {
     private func folder(_ id: UUID) -> URL { root.appendingPathComponent(id.uuidString) }
 
     private func heldURL(_ entry: RemovedEntry, in record: RemovalRecord) -> URL {
-        folder(record.id).appendingPathComponent("files/\(entry.id)").appendingPathComponent(entry.name)
+        folder(record.id).appendingPathComponent("files/\(entry.id)").appendingPathComponent(entry.heldName)
     }
 
     private func load(_ id: UUID) -> RemovalRecord? {

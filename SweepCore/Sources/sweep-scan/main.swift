@@ -2,9 +2,26 @@ import Foundation
 import SweepCore
 
 // Prints what the scanner finds. Reads only.
+// With --app, prints what uninstalling an app would remove.
+let format = ByteCountFormatter()
+if let index = CommandLine.arguments.firstIndex(of: "--app"), index + 1 < CommandLine.arguments.count {
+    let name = CommandLine.arguments[index + 1]
+    let inventory = InventoryBuilder.build()
+    guard let app = Uninstaller.choices(in: inventory).first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else {
+        print("No app called “\(name)” that Sweep can uninstall")
+        exit(1)
+    }
+    let plan = Uninstaller().plan(for: app, inventory: inventory)
+    for item in [plan.bundle] + plan.files {
+        let mark = item == plan.bundle || plan.suggested.contains(item.url.path) ? "x" : " "
+        print("[\(mark)] \(item.size.map { format.string(fromByteCount: $0) } ?? "unknown size")  \(item.url.path)\(item.needsAdmin ? "  (admin)" : "")")
+        print("        \(item.reason)\(item.personal.isEmpty ? "" : ", contains \(PersonalFiles.describe(item.personal))")")
+    }
+    exit(0)
+}
+
 let showSkipped = CommandLine.arguments.contains("--skipped")
 let report = LeftoverScanner().scan()
-let format = ByteCountFormatter()
 
 for group in report.groups {
     let personal = group.personal.isEmpty ? "" : "  contains \(PersonalFiles.describe(group.personal))"

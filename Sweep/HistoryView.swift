@@ -21,7 +21,7 @@ struct HistoryView: View {
                 if model.isWorking { ProgressView().controlSize(.small) }
             }
             if model.records.isEmpty {
-                Text("Nothing has been cleaned yet")
+                Text("Nothing has been cleaned or uninstalled yet")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {

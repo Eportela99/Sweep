@@ -7,6 +7,9 @@ public struct Inventory: Sendable {
     let systemNames: Set<String>
     let toolNames: Set<String>
 
+    /// The app being uninstalled, if this is the Mac without it.
+    private var departing: KnownApp?
+
     let installed: [KnownApp]
     private let installedIDs: [(id: String, app: KnownApp)]
     private let copyIDs: [(id: String, app: KnownApp)]
@@ -80,6 +83,20 @@ public struct Inventory: Sendable {
         self.groups = groups
         self.companies = companies
         self.words = words.map { (word: $0.key, app: $0.value) }.sorted { $0.word.count > $1.word.count }
+    }
+
+    /// This Mac as it would be without one app.
+    func removing(_ app: KnownApp) -> Inventory {
+        var rest = Inventory(apps: apps.filter { $0.path != app.path && !$0.path.hasPrefix(app.path + "/") },
+                             systemNames: systemNames, toolNames: toolNames)
+        rest.departing = app
+        return rest
+    }
+
+    /// Whether a file carries the exact ID of the app being uninstalled, or of one of its helpers.
+    func isDeparting(identifier: String) -> Bool {
+        let id = identifier.lowercased()
+        return departing?.identifiers.contains { id == $0.lowercased() || id.hasPrefix($0.lowercased() + ".") } ?? false
     }
 
     static func isShared(_ identifier: String) -> Bool {
@@ -171,6 +188,12 @@ struct Classifier {
         }
 
         if let app = inventory.installedApp(identifier: core) { return .skip("Used by \(app.name)") }
+        // Its own ID says more than its developer, who may have other apps here.
+        if entry.isIdentifier, inventory.isDeparting(identifier: core), !Inventory.isShared(core),
+           inventory.app(declaringGroup: core) == nil {
+            let (key, name) = Self.owner(ofIdentifier: core)
+            return .leftover(key: key, name: name, confidence: .strong, reason: "Uses the ID \(core)")
+        }
         if let team = entry.teamID, let app = inventory.app(team: team) { return .skip("Same developer as \(app.name)") }
         if let app = inventory.app(declaringGroup: core) { return .skip("Shared folder of \(app.name)") }
         if Inventory.isShared(core) { return .skip("Shared component") }

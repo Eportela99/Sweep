@@ -2,11 +2,11 @@
 
 # Sweep
 
-A Mac app that finds the files deleted apps leave behind.
+A Mac app that finds the files deleted apps leave behind, and uninstalls apps together with their files.
 
 Dragging an app to the Trash leaves its settings, caches, logs and background items in your Library folders. Sweep compares those folders with the apps on your Mac and lists what no longer belongs to anything, grouped by app.
 
-You tick what to clean and confirm the list. Nothing is ticked for you.
+You tick what to clean and confirm the list. Leftovers are never ticked for you.
 
 ## Cleaning and Undo
 
@@ -38,10 +38,21 @@ There are also command-line tools:
 cd SweepCore
 swift run sweep-scan            # what was found
 swift run sweep-scan --skipped  # also what was left alone, and why
+swift run sweep-scan --app "App Name"  # what uninstalling an app would remove
 swift run sweep-clean "App Name"  # clean one app's leftovers, after asking
 swift run sweep-clean --history   # past cleanings
 swift run sweep-clean --undo <id> ["App Name"]  # put a cleaning back, or one app of it
 ```
+
+## Uninstalling an app
+
+Choose **Uninstall** at the top of the window and pick an app. Sweep lists every file that only this app uses. Files that carry the app's own ID or name are ticked. Files that only look related, contain saves or documents, or that macOS hides are not.
+
+- If the app is open, Sweep asks it to quit, and stops if it doesn't. It never forces an app to close.
+- If the app itself can't be moved, its files stay too.
+- The app goes to the same holding folder, so **Undo** in History brings it back.
+- Files that other installed apps may use are not listed, such as folders shared by one developer's apps.
+- Apps that need an administrator password can be viewed but not uninstalled yet. Apple's apps and Steam games are not listed.
 
 ## How it decides
 
@@ -60,8 +71,7 @@ Locally built copies are signed for your Mac only, so macOS may ask for this aga
 
 ## Planned
 
-- Uninstall an app together with its files
-- Clean files that need an administrator password
+- Clean files and uninstall apps that need an administrator password
 
 ## Tests
 

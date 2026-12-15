@@ -11,7 +11,7 @@ final class ScanModel: ObservableObject {
     /// Paths ticked for cleaning. Nothing is ticked until the person does it.
     @Published private(set) var ticked: Set<String> = []
     @Published private(set) var records: [RemovalRecord] = []
-    @Published private(set) var isWorking = false
+    @Published var isWorking = false
     @Published var notice: Notice?
 
     struct Notice: Identifiable {
@@ -97,6 +97,16 @@ final class ScanModel: ObservableObject {
         }
         return Notice(title: moved.isEmpty ? "Nothing was cleaned" : "Cleaned \(itemCountText(moved.count))",
                       text: lines.joined(separator: "\n\n"), undo: moved.isEmpty ? nil : result.record?.id)
+    }
+
+    func finishUninstall(of app: KnownApp, _ result: CleanResult) {
+        reloadHistory()
+        if report != nil { show(result.report) }
+        var notice = Self.notice(for: result)
+        let isGone = result.record?.held.contains { $0.isApp } ?? false
+        notice = Notice(title: isGone ? "\(app.name) was uninstalled" : "\(app.name) was not uninstalled",
+                        text: notice.text, undo: notice.undo)
+        self.notice = notice
     }
 
     private static func problemLine(_ entry: RemovedEntry) -> String {
