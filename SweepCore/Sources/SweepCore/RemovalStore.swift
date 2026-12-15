@@ -17,6 +17,8 @@ public struct RemovedEntry: Identifiable, Sendable, Hashable, Codable {
     public let size: Int64?
     public internal(set) var status: Status
     public internal(set) var note: String?
+    /// Saves or documents inside. Nil when not known.
+    public internal(set) var personal: Set<PersonalFiles>?
 
     var name: String { (originalPath as NSString).lastPathComponent }
 }
@@ -30,7 +32,13 @@ public struct RemovalRecord: Identifiable, Sendable, Hashable, Codable {
     public var held: [RemovedEntry] { entries.filter { $0.status == .held } }
     public var failed: [RemovedEntry] { entries.filter { $0.status == .failed } }
     public var heldSize: Int64 { held.reduce(0) { $0 + ($1.size ?? 0) } }
+    public var heldPersonal: Set<PersonalFiles> { held.reduce(into: []) { $0.formUnion($1.personal ?? []) } }
     public var appNames: [String] { Array(Set(entries.map(\.app))).sorted() }
+
+    /// The part of this cleaning that came from one app.
+    public func only(app: String) -> RemovalRecord {
+        RemovalRecord(id: id, date: date, entries: entries.filter { $0.app == app })
+    }
 }
 
 /// Holds cleaned files until they are put back or deleted for good, and remembers both.
@@ -57,7 +65,8 @@ public struct RemovalStore: Sendable {
     /// so an interrupted cleaning can still be undone.
     func hold(_ items: [(app: String, item: LeftoverItem)]) throws -> RemovalRecord {
         var record = RemovalRecord(id: UUID(), date: Date(), entries: items.enumerated().map { index, pair in
-            RemovedEntry(id: index, app: pair.app, originalPath: pair.item.url.path, size: pair.item.size, status: .held)
+            RemovedEntry(id: index, app: pair.app, originalPath: pair.item.url.path, size: pair.item.size, status: .held,
+                         personal: pair.item.size == nil ? nil : pair.item.personal)
         })
         try save(record)
         for index in record.entries.indices {
@@ -77,8 +86,9 @@ public struct RemovalStore: Sendable {
     }
 
     /// Puts files back where they were. Never overwrites: a file whose place is taken stays held.
-    public func restore(_ id: UUID) throws -> RemovalRecord {
-        try update(id) { entry, held in
+    /// Give an app's name to leave the rest of the cleaning as it is.
+    public func restore(_ id: UUID, app: String? = nil) throws -> RemovalRecord {
+        try update(id, app: app) { entry, held in
             let original = URL(fileURLWithPath: entry.originalPath)
             if Self.exists(original.path) { throw Problem("Something new is already in its place") }
             try FileManager.default.createDirectory(at: original.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -88,8 +98,9 @@ public struct RemovalStore: Sendable {
     }
 
     /// Deletes the held files for good. The record stays in the history.
-    public func deletePermanently(_ id: UUID) throws -> RemovalRecord {
-        try update(id) { _, held in
+    /// Give an app's name to leave the rest of the cleaning as it is.
+    public func deletePermanently(_ id: UUID, app: String? = nil) throws -> RemovalRecord {
+        try update(id, app: app) { _, held in
             try FileManager.default.removeItem(at: held)
             return .deleted
         }
@@ -102,9 +113,10 @@ public struct RemovalStore: Sendable {
         init(_ text: String) { errorDescription = text }
     }
 
-    private func update(_ id: UUID, _ change: (RemovedEntry, URL) throws -> RemovedEntry.Status) throws -> RemovalRecord {
+    private func update(_ id: UUID, app: String?, _ change: (RemovedEntry, URL) throws -> RemovedEntry.Status) throws -> RemovalRecord {
         guard var record = load(id) else { throw Problem("Sweep can’t read this entry in its history") }
-        for index in record.entries.indices where record.entries[index].status == .held {
+        for index in record.entries.indices
+        where record.entries[index].status == .held && (app == nil || record.entries[index].app == app) {
             do {
                 record.entries[index].status = try change(record.entries[index], heldURL(record.entries[index], in: record))
                 record.entries[index].note = nil
@@ -129,7 +141,12 @@ public struct RemovalStore: Sendable {
         // Trust the disk over the record, in case Sweep was interrupted halfway.
         for index in record.entries.indices where record.entries[index].status == .held {
             let entry = record.entries[index]
-            if Self.exists(heldURL(entry, in: record).path) { continue }
+            let held = heldURL(entry, in: record).path
+            if Self.exists(held) {
+                // Cleaned by an older version, or hidden by macOS until it was moved.
+                if entry.personal == nil { record.entries[index].personal = PersonalFiles.find(in: held) }
+                continue
+            }
             record.entries[index].status = .failed
             record.entries[index].note = Self.exists(entry.originalPath)
                 ? "Still in its original place" : "No longer in Sweep’s holding folder"

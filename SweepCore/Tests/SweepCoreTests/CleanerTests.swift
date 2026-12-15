@@ -93,6 +93,46 @@ final class CleanerTests: XCTestCase {
         XCTAssertEqual(try store.restore(kept.id).entries.map(\.status), [.restored], "other cleanings are unaffected")
     }
 
+    func testOneAppOfACleaningCanBeHandledAlone() throws {
+        let paths = try ["com.gone.painter.plist", "com.gone.writer.plist", "com.gone.sculptor.plist"].map { try write($0) }
+        let record = try XCTUnwrap(cleaner.clean(Set(paths), inventory: nothingInstalled).record)
+        _ = try store.deletePermanently(record.id, app: "painter")
+        let after = try store.restore(record.id, app: "writer")
+        XCTAssertEqual(after.only(app: "painter").entries.map(\.status), [.deleted])
+        XCTAssertEqual(after.only(app: "writer").entries.map(\.status), [.restored])
+        XCTAssertEqual(after.only(app: "sculptor").entries.map(\.status), [.held])
+        XCTAssertEqual(store.records(), [after])
+        XCTAssertNil(read("com.gone.painter.plist"))
+        XCTAssertEqual(read("com.gone.writer.plist"), "original")
+        XCTAssertEqual(try store.restore(record.id, app: "nobody"), after, "an unknown app changes nothing")
+        XCTAssertEqual(try store.restore(record.id).only(app: "sculptor").entries.map(\.status), [.restored])
+    }
+
+    func testSavesAreFoundInTheScanAndInOlderHistory() throws {
+        let path = try write("com.gone.game/Data/SaveData/slot1.bin")
+        try write("com.gone.writer/log.txt")
+        let result = try cleaner.clean([path], inventory: nothingInstalled)
+        let record = try XCTUnwrap(result.record)
+        XCTAssertEqual(record.heldPersonal, [.gameSaves])
+        XCTAssertEqual(result.report.groups.first?.personal, [])
+
+        // Records written before this check existed have no "personal" value.
+        let file = store.root.appendingPathComponent("\(record.id.uuidString)/record.json")
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        var entry = try XCTUnwrap((json["entries"] as? [[String: Any]])?.first)
+        entry["personal"] = nil
+        json["entries"] = [entry]
+        try JSONSerialization.data(withJSONObject: json).write(to: file)
+        XCTAssertEqual(store.records().first?.heldPersonal, [.gameSaves])
+    }
+
+    func testPersonalFileKinds() {
+        func kind(_ path: String) -> PersonalFiles? { PersonalFiles.kind(of: path.components(separatedBy: "/")) }
+        for path in ["Game/Saved Games/a.dat", "Game/SaveData/x.bin", "slot.sav"] { XCTAssertEqual(kind(path), .gameSaves, path) }
+        for path in ["App/letter.docx", "com.a.b/Data/Documents/note", "App/Book.pages/Data/x"] { XCTAssertEqual(kind(path), .documents, path) }
+        for path in ["App/cache.db", "App/Documents.log", "App/Saves/.DS_Store", "App/settings.plist"] { XCTAssertNil(kind(path), path) }
+    }
+
     func testLinksAreMovedWithoutTheirTarget() throws {
         let target = base.appendingPathComponent("precious.txt")
         try Data("mine".utf8).write(to: target)

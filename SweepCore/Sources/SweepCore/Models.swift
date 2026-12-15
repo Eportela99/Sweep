@@ -45,6 +45,8 @@ public struct LeftoverItem: Identifiable, Sendable, Hashable {
     public let reason: String
     /// Owned by the system, so removing it would need an administrator password.
     public let needsAdmin: Bool
+    /// Saves or documents found inside. Says nothing when `size` is nil, because macOS hid the contents.
+    public let personal: Set<PersonalFiles>
 }
 
 /// Everything left behind by one app.
@@ -62,6 +64,7 @@ public struct LeftoverGroup: Identifiable, Sendable, Hashable {
     public var size: Int64 { items.reduce(0) { $0 + ($1.size ?? 0) } }
     /// Whether at least one item could not be measured.
     public var hasUnknownSize: Bool { items.contains { $0.size == nil } }
+    public var personal: Set<PersonalFiles> { items.reduce(into: []) { $0.formUnion($1.personal) } }
     /// A group is only as certain as its least certain item.
     public var confidence: Confidence { items.allSatisfy { $0.confidence == .strong } ? .strong : .check }
 }

@@ -107,15 +107,16 @@ final class ScanModel: ObservableObject {
 
     func reloadHistory() { records = RemovalStore().records() }
 
-    func undo(_ id: RemovalRecord.ID) {
-        change(id, failure: "Some files could not be put back") { try RemovalStore().restore(id) }
+    /// Puts back a whole cleaning, or only one app's files from it.
+    func undo(_ id: RemovalRecord.ID, app: String? = nil) {
+        change(app, failure: "Some files could not be put back") { try RemovalStore().restore(id, app: app) }
     }
 
-    func deletePermanently(_ id: RemovalRecord.ID) {
-        change(id, failure: "Some files could not be deleted") { try RemovalStore().deletePermanently(id) }
+    func deletePermanently(_ id: RemovalRecord.ID, app: String? = nil) {
+        change(app, failure: "Some files could not be deleted") { try RemovalStore().deletePermanently(id, app: app) }
     }
 
-    private func change(_ id: RemovalRecord.ID, failure: String, _ work: @escaping @Sendable () throws -> RemovalRecord) {
+    private func change(_ app: String?, failure: String, _ work: @escaping @Sendable () throws -> RemovalRecord) {
         guard !isBusy else { return }
         isWorking = true
         Task {
@@ -125,7 +126,8 @@ final class ScanModel: ObservableObject {
             switch outcome {
             case .failure(let error):
                 notice = Notice(title: failure, text: error.localizedDescription)
-            case .success(let record):
+            case .success(let whole):
+                let record = app.map { whole.only(app: $0) } ?? whole
                 if !record.held.isEmpty {
                     notice = Notice(title: failure, text: record.held.map(Self.problemLine).joined(separator: "\n"))
                 }

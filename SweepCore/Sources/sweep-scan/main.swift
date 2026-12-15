@@ -7,8 +7,9 @@ let report = LeftoverScanner().scan()
 let format = ByteCountFormatter()
 
 for group in report.groups {
+    let personal = group.personal.isEmpty ? "" : "  contains \(PersonalFiles.describe(group.personal))"
     let badge = group.confidence == .strong ? "strong" : "check "
-    print("[\(badge)] \(group.name)  \(format.string(fromByteCount: group.size))")
+    print("[\(badge)] \(group.name)  \(format.string(fromByteCount: group.size))\(personal)")
     for item in group.items {
         print("    \(item.size.map { format.string(fromByteCount: $0) } ?? "unknown size")  \(item.url.path)\(item.needsAdmin ? "  (admin)" : "")")
         print("        \(item.reason)")

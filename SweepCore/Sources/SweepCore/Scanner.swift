@@ -66,7 +66,8 @@ public struct LeftoverScanner: Sendable {
                     }
                     let item = LeftoverItem(
                         url: URL(fileURLWithPath: path), location: location.label, size: facts.size,
-                        modified: facts.modified, confidence: confidence, reason: reason, needsAdmin: facts.needsAdmin)
+                        modified: facts.modified, confidence: confidence, reason: reason, needsAdmin: facts.needsAdmin,
+                        personal: facts.personal)
                     found[key, default: ([], [])].names.append(name)
                     found[key]?.items.append(item)
                 }
@@ -101,6 +102,7 @@ public struct LeftoverScanner: Sendable {
         var modified: Date?
         var needsAdmin = false
         var onlyBrowserLinks = false
+        var personal: Set<PersonalFiles> = []
     }
 
     static func measure(_ path: String) -> Facts {
@@ -118,7 +120,11 @@ public struct LeftoverScanner: Sendable {
         }
         // Never follow a link: its target belongs to someone else.
         if attributes?[.type] as? FileAttributeType == .typeSymbolicLink { return facts }
-        if let single = size(url) { facts.size = single; return facts }
+        if let single = size(url) {
+            facts.size = single
+            if let kind = PersonalFiles.kind(of: [url.lastPathComponent]) { facts.personal = [kind] }
+            return facts
+        }
         guard (try? FileManager.default.contentsOfDirectory(atPath: path)) != nil else { facts.size = nil; return facts }
 
         var total: Int64 = 0, files = 0, links = 0
@@ -126,6 +132,8 @@ public struct LeftoverScanner: Sendable {
             for case let child as URL in walker {
                 guard let bytes = size(child) else { continue }
                 total += bytes
+                let parts = child.pathComponents.suffix(walker.level + 1)
+                if let kind = PersonalFiles.kind(of: Array(parts)) { facts.personal.insert(kind) }
                 if child.lastPathComponent == ".DS_Store" { continue }
                 files += 1
                 if child.deletingLastPathComponent().lastPathComponent == "NativeMessagingHosts" { links += 1 }

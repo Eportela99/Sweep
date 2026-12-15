@@ -5,7 +5,8 @@ import SweepCore
 let usage = """
 usage: sweep-clean <app name>       move one app's leftovers to the holding folder
        sweep-clean --history        list past cleanings
-       sweep-clean --undo <id>      put the files of a cleaning back
+       sweep-clean --undo <id> [app name]
+                                    put the files of a cleaning back, or only one app's
 """
 let format = ByteCountFormatter()
 let arguments = Array(CommandLine.arguments.dropFirst())
@@ -13,7 +14,9 @@ let arguments = Array(CommandLine.arguments.dropFirst())
 func show(_ record: RemovalRecord) {
     print("\(record.id)  \(record.date.formatted())  \(record.appNames.joined(separator: ", "))")
     for entry in record.entries {
-        print("    \(entry.status.rawValue)  \(entry.originalPath)\(entry.note.map { "  (\($0))" } ?? "")")
+        let personal = entry.status == .held && entry.personal?.isEmpty == false
+            ? "  contains \(PersonalFiles.describe(entry.personal ?? []))" : ""
+        print("    \(entry.status.rawValue)  \(entry.originalPath)\(personal)\(entry.note.map { "  (\($0))" } ?? "")")
     }
 }
 
@@ -26,9 +29,12 @@ do {
     switch (arguments.first, arguments.count) {
     case ("--history", 1):
         RemovalStore().records().forEach(show)
-    case ("--undo", 2):
+    case ("--undo", 2), ("--undo", 3):
         guard let id = UUID(uuidString: arguments[1]) else { fail(usage) }
-        let record = try RemovalStore().restore(id)
+        let app = arguments.count == 3 ? arguments[2] : nil
+        let all = try RemovalStore().restore(id, app: app)
+        let record = app.map { all.only(app: $0) } ?? all
+        if record.entries.isEmpty { fail("That cleaning has nothing from “\(app ?? "")”") }
         show(record)
         if !record.held.isEmpty { exit(1) }
     case (let name?, 1) where !name.hasPrefix("-"):
@@ -38,6 +44,8 @@ do {
         for item in items {
             print("\(item.size.map { format.string(fromByteCount: $0) } ?? "size hidden")  \(item.url.path)\n    \(item.reason)")
         }
+        let personal = groups.reduce(into: Set<PersonalFiles>()) { $0.formUnion($1.personal) }
+        if !personal.isEmpty { print("Warning: these contain \(PersonalFiles.describe(personal))") }
         print("Move these \(items.count) items to Sweep’s holding folder? [y/N] ", terminator: "")
         guard readLine()?.lowercased() == "y" else { fail("Nothing was changed") }
         let result = try Cleaner().clean(Set(items.map(\.url.path)))

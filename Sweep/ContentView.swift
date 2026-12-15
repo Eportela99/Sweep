@@ -152,6 +152,11 @@ private struct ResultsView: View {
                 ForEach(groups) { group in
                     HStack {
                         Text(group.name).lineLimit(1)
+                        if !group.personal.isEmpty {
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                                .help("Contains \(PersonalFiles.describe(group.personal))")
+                                .accessibilityLabel("Contains \(PersonalFiles.describe(group.personal))")
+                        }
                         if group.items.contains(where: { model.ticked.contains($0.url.path) }) {
                             Image(systemName: "checkmark.circle.fill").foregroundStyle(.secondary)
                                 .accessibilityLabel("Has selected files")
@@ -245,6 +250,7 @@ private struct ItemRow: View {
                 }
                 Text("\(item.location) in \(folder)").font(.callout).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle)
+                if !item.personal.isEmpty { PersonalNote("Contains \(PersonalFiles.describe(item.personal))").font(.callout) }
                 Text(item.reason).font(.callout).foregroundStyle(.secondary).lineLimit(2).help(item.reason)
             }
             Spacer(minLength: 8)
@@ -276,11 +282,18 @@ private struct ConfirmView: View {
 
     var body: some View {
         let items = groups.flatMap(\.items)
+        let hidden = items.filter { $0.size == nil }.count
         VStack(alignment: .leading, spacing: 12) {
             Text("Clean \(itemCountText(items.count))?").font(.title2.bold())
             Text("Sweep moves these out of your Library and keeps them, so you can undo. Space is freed (\(totalText(items))) only when you delete them from History.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            ForEach(groups.filter { !$0.personal.isEmpty }) { group in
+                PersonalNote("\(group.name) contains \(PersonalFiles.describe(group.personal))")
+            }
+            if hidden > 0 {
+                PersonalNote("macOS hides what is inside \(itemCountText(hidden)), so Sweep can’t check for saves or documents")
+            }
             List {
                 ForEach(groups) { group in
                     Section(group.name) {
@@ -305,6 +318,17 @@ private struct ConfirmView: View {
         }
         .padding(20)
         .frame(width: 620, height: 440)
+    }
+}
+
+/// Points out files that can't be replaced once they are gone.
+struct PersonalNote: View {
+    private let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Label(text, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

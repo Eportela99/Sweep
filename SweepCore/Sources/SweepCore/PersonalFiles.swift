@@ -1,0 +1,45 @@
+import Foundation
+
+/// Things a person made, which can't be downloaded again like a cache can.
+public enum PersonalFiles: String, Sendable, Codable, CaseIterable {
+    case gameSaves
+    case documents
+
+    public var label: String {
+        switch self {
+        case .gameSaves: return "game saves"
+        case .documents: return "documents"
+        }
+    }
+
+    /// "game saves and documents"
+    public static func describe(_ kinds: Set<PersonalFiles>) -> String {
+        allCases.filter(kinds.contains).map(\.label).joined(separator: " and ")
+    }
+
+    private static let saveFolders: Set<String> = ["save", "saves", "savedata", "savegame", "savegames", "savedgame", "savedgames", "savefiles"]
+    private static let saveTypes: Set<String> = ["sav", "save", "savegame", "lsv"]
+    private static let documentTypes: Set<String> = [
+        "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pages", "numbers", "odt", "ods", "odp", "pdf", "rtf",
+        "psd", "psb", "ai", "indd", "sketch", "afdesign", "afphoto", "blend", "logicx", "band", "prproj", "aep",
+    ]
+
+    /// Judges one file by its path inside a leftover. `parts` starts with the leftover's own name.
+    static func kind(of parts: [String]) -> PersonalFiles? {
+        guard let name = parts.last, !name.hasPrefix(".") else { return nil }
+        let type = (name as NSString).pathExtension.lowercased()
+        let folders = parts.dropLast().map { $0.lowercased().filter(\.isLetter) }
+        if saveTypes.contains(type) || folders.contains(where: saveFolders.contains) { return .gameSaves }
+        // Some documents, such as "Book.pages", can be folders, so folder types count too.
+        let types = [type] + parts.dropLast().map { ($0 as NSString).pathExtension.lowercased() }
+        // A sandboxed app keeps its documents in Data/Documents.
+        let isInDocuments = zip(parts, parts.dropFirst()).contains { $0 == "Data" && $1 == "Documents" }
+        return isInDocuments || types.contains(where: documentTypes.contains) ? .documents : nil
+    }
+
+    /// Looks through a file or folder. Nil when macOS hides any part of it.
+    static func find(in path: String) -> Set<PersonalFiles>? {
+        let facts = LeftoverScanner.measure(path)
+        return facts.size == nil ? nil : facts.personal
+    }
+}
