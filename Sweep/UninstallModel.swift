@@ -52,6 +52,23 @@ final class UninstallModel: ObservableObject {
         if on { ticked.formUnion(paths) } else { ticked.subtract(paths) }
     }
 
+    /// Opens the developer's own uninstaller. Returns false, without opening it, when its helper is off.
+    func openOwnUninstaller() -> Bool {
+        guard let blocker = plan?.blocker, let own = blocker.uninstaller else { return true }
+        if blocker.isHelperOff { return false }
+        NSWorkspace.shared.open(own)
+        return true
+    }
+
+    func openAnyway() {
+        if let own = plan?.blocker?.uninstaller { NSWorkspace.shared.open(own) }
+    }
+
+    func openBackgroundItemSettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension") else { return }
+        NSWorkspace.shared.open(url)
+    }
+
     func uninstall() {
         guard let app = plan?.app, !shared.isBusy else { return }
         let files = ticked

@@ -94,6 +94,22 @@ final class UninstallerTests: XCTestCase {
         XCTAssertTrue(files.fileExists(atPath: settings))
     }
 
+    func testUninstallerHelperCheck() throws {
+        let own = base.appendingPathComponent("Remove Painter.app")
+        try files.createDirectory(at: own.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        func isOff(loaded: Bool) -> Bool { SystemParts.isHelperOff(for: own, services: base.path + "/Library") { _ in loaded } }
+        func declare(_ helper: String) throws {
+            try PropertyListSerialization.data(fromPropertyList: ["SMPrivilegedExecutables": [helper: "rule"]], format: .xml, options: 0)
+                .write(to: own.appendingPathComponent("Contents/Info.plist"))
+        }
+        XCTAssertFalse(isOff(loaded: false), "needs no helper")
+        try declare("com.acme.painter")
+        XCTAssertTrue(isOff(loaded: false))
+        XCTAssertFalse(isOff(loaded: true))
+        try declare("com.acme.notinstalled")
+        XCTAssertFalse(isOff(loaded: false), "the uninstaller will install it")
+    }
+
     func testChoices() {
         var outside = writer
         outside.path = "/Somewhere/Scribe.app"

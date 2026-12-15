@@ -5,6 +5,10 @@ public struct UninstallBlocker: Sendable, Hashable {
     public let text: String
     /// The developer's own uninstaller, when there is one.
     public let uninstaller: URL?
+
+    /// Whether the uninstaller depends on a background helper that macOS is not running for it.
+    /// It would then stop with an error, so ask right before opening it.
+    public var isHelperOff: Bool { uninstaller.map { SystemParts.isHelperOff(for: $0) } ?? false }
 }
 
 enum SystemParts {
@@ -47,6 +51,29 @@ enum SystemParts {
             guard let id = entry["identifier"] as? String, app.identifiers.contains(id) else { return false }
             return (entry["state"] as? String)?.hasPrefix("activated") ?? true
         }
+    }
+
+    /// An app lists the helpers it installs for administrator work in its Info.plist.
+    static func isHelperOff(for uninstaller: URL, services: String = "/Library/LaunchDaemons",
+                            isLoaded: (String) -> Bool = isServiceLoaded) -> Bool {
+        let info = NSDictionary(contentsOf: uninstaller.appendingPathComponent("Contents/Info.plist"))
+        let helpers = (info?["SMPrivilegedExecutables"] as? [String: Any])?.keys.map { $0 } ?? []
+        // A helper that was never installed is different: the uninstaller sets it up itself.
+        return helpers.contains { label in
+            FileManager.default.fileExists(atPath: "\(services)/\(label).plist") && !isLoaded(label)
+        }
+    }
+
+    private static func isServiceLoaded(_ label: String) -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        process.arguments = ["print", "system/\(label)"]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        // When in doubt, don't stand in the way.
+        guard (try? process.run()) != nil else { return true }
+        process.waitUntilExit()
+        return process.terminationStatus == 0
     }
 
     private static func uninstaller(files: [LeftoverItem]) -> URL? {

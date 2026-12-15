@@ -17,7 +17,7 @@ if let index = CommandLine.arguments.firstIndex(of: "--app"), index + 1 < Comman
         print("[\(mark)] \(item.size.map { format.string(fromByteCount: $0) } ?? "unknown size")  \(item.url.path)\(item.needsAdmin ? "  (admin)" : "")")
         print("        \(item.reason)\(item.personal.isEmpty ? "" : ", contains \(PersonalFiles.describe(item.personal))")")
     }
-    if let blocker = plan.blocker { print("Blocked: \(blocker.text) \(blocker.uninstaller?.path ?? "")") }
+    if let blocker = plan.blocker { print("Blocked: \(blocker.text) \(blocker.uninstaller?.path ?? "")\(blocker.isHelperOff ? "\nIts uninstaller’s helper is not running, so it will probably fail" : "")") }
     if !plan.drivers.isEmpty { print("Left in place: \(plan.drivers.joined(separator: ", "))") }
     exit(0)
 }

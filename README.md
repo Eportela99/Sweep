@@ -52,6 +52,7 @@ Choose **Uninstall** at the top of the window and pick an app. Sweep lists every
 - The app goes to the same holding folder, so **Undo** in History brings it back.
 - Files that other installed apps may use are not listed, such as folders shared by one developer's apps.
 - Sweep won't uninstall apps that add a login screen plugin or have an active system extension. Those need their own uninstaller, or Finder. Sweep can clean up afterwards.
+- Before opening an app's own uninstaller, Sweep checks that the background helper it depends on is running. If it isn't, Sweep explains how to turn it on.
 - Audio and kernel drivers are named but left in place.
 - Apple's apps and Steam games are not listed.
 

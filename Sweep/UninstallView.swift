@@ -6,6 +6,7 @@ struct UninstallView: View {
     @EnvironmentObject private var model: UninstallModel
     @State private var search = ""
     @State private var isConfirming = false
+    @State private var isHelperOff = false
 
     private var apps: [KnownApp] {
         search.isEmpty ? model.apps : model.apps.filter { $0.name.localizedCaseInsensitiveContains(search) }
@@ -40,6 +41,20 @@ struct UninstallView: View {
         .onAppear { model.load() }
         // Undo in History can bring an app back.
         .onChange(of: shared.records) { _ in model.load() }
+        .alert("\(model.plan?.app.name ?? "This app") needs to be switched on first", isPresented: $isHelperOff) {
+            Button("Open Settings") { model.openBackgroundItemSettings() }
+            Button("Open Uninstaller Anyway") { model.openAnyway() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("""
+            Its uninstaller needs a background helper that isn’t running, so it would probably stop with an error.
+
+            1. In Login Items & Extensions, turn on the background items from this developer.
+            2. Come back and press Open Its Uninstaller again.
+
+            If they are already on, restart your Mac and try again. If that doesn’t help, install the app again over this one.
+            """)
+        }
         .sheet(isPresented: $isConfirming) {
             if let plan = model.plan {
                 ConfirmUninstallView(plan: plan, files: model.tickedFiles, isOpen: model.isOpen) { model.uninstall() }
@@ -88,8 +103,8 @@ struct UninstallView: View {
             }
             Spacer()
             if shared.isWorking { ProgressView().controlSize(.small) }
-            if let own = plan.blocker?.uninstaller {
-                Button("Open Its Uninstaller") { NSWorkspace.shared.open(own) }
+            if plan.blocker?.uninstaller != nil {
+                Button("Open Its Uninstaller") { isHelperOff = !model.openOwnUninstaller() }
             } else {
                 Button("Uninstall…") { isConfirming = true }
                     .buttonStyle(.borderedProminent)
