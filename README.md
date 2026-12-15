@@ -6,7 +6,7 @@
 
 **Finds and removes the files deleted apps leave behind.**
 
-![macOS 13 or later](https://img.shields.io/badge/macOS-13%2B-0B7285) ![Apple silicon and Intel](https://img.shields.io/badge/Mac-Apple_silicon_%26_Intel-0B7285) ![Swift and SwiftUI](https://img.shields.io/badge/Swift-SwiftUI-F05138) ![No dependencies](https://img.shields.io/badge/dependencies-none-37875D)
+![macOS 13 or later](https://img.shields.io/badge/macOS-13%2B-0B7285) ![Apple silicon and Intel](https://img.shields.io/badge/Mac-Apple_silicon_%26_Intel-0B7285) ![Swift and SwiftUI](https://img.shields.io/badge/Swift-SwiftUI-F05138) ![No dependencies](https://img.shields.io/badge/dependencies-none-37875D) [![MIT license](https://img.shields.io/badge/license-MIT-66768A)](LICENSE)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/leftovers-dark.png">
@@ -141,6 +141,10 @@ swift run sweep-clean --undo <id> ["App Name"]  # put a cleaning back, or one ap
 ```
 
 </details>
+
+## License
+
+[MIT](LICENSE). You can use, change and share Sweep, as long as you keep the copyright notice.
 
 ---
 
