@@ -8,6 +8,7 @@ let package = Package(
     targets: [
         .target(name: "SweepCore"),
         .executableTarget(name: "sweep-scan", dependencies: ["SweepCore"]),
+        .executableTarget(name: "sweep-clean", dependencies: ["SweepCore"]),
         .testTarget(name: "SweepCoreTests", dependencies: ["SweepCore"]),
     ]
 )

@@ -3,6 +3,7 @@ import SweepCore
 
 struct ContentView: View {
     @EnvironmentObject private var model: ScanModel
+    @State private var showsHistory = false
 
     var body: some View {
         Group {
@@ -12,10 +13,17 @@ struct ContentView: View {
                 StartView()
             }
         }
+        .sheet(isPresented: $showsHistory) { HistoryView() }
+        // The History sheet shows its own messages while it is open.
+        .modifier(NoticeAlert(isActive: !showsHistory))
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { showsHistory = true } label: { Label("History", systemImage: "clock.arrow.circlepath") }
+                    .help("See what was cleaned, undo it, or delete it for good")
+            }
             if model.report != nil {
                 ToolbarItem(placement: .primaryAction) {
-                    if model.isScanning {
+                    if model.isBusy {
                         ProgressView().controlSize(.small)
                     } else {
                         Button { model.scan() } label: { Label("Scan Again", systemImage: "arrow.clockwise") }
@@ -37,7 +45,7 @@ private struct StartView: View {
                 .frame(width: 128, height: 128)
                 .accessibilityHidden(true)
             Text("Find what deleted apps left behind").font(.title2.bold())
-            Text("Sweep compares the files in your Library folders with the apps on this Mac. This version only looks. It can’t delete anything.")
+            Text("Sweep compares the files in your Library folders with the apps on this Mac. You choose what to clean, and you can undo it.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: 400)
@@ -78,6 +86,7 @@ private struct DiskAccessNote: View {
 private struct ResultsView: View {
     @EnvironmentObject private var model: ScanModel
     let report: ScanReport
+    @State private var isConfirming = false
 
     var body: some View {
         NavigationSplitView {
@@ -113,8 +122,26 @@ private struct ResultsView: View {
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+                Divider()
+                cleanBar
             }
         }
+        .sheet(isPresented: $isConfirming) { ConfirmView(groups: model.tickedGroups) }
+    }
+
+    private var cleanBar: some View {
+        let items = model.tickedGroups.flatMap(\.items)
+        return HStack {
+            Text(items.isEmpty ? "Tick the files you want to clean" : "\(itemCountText(items.count)) selected, \(totalText(items))")
+                .foregroundStyle(.secondary)
+            Spacer()
+            if !items.isEmpty { Button("Clear Selection") { model.setTicked(items, false) } }
+            Button("Clean…") { isConfirming = true }
+                .buttonStyle(.borderedProminent)
+                .disabled(items.isEmpty)
+        }
+        .disabled(model.isBusy)
+        .padding(12)
     }
 
     @ViewBuilder
@@ -125,6 +152,10 @@ private struct ResultsView: View {
                 ForEach(groups) { group in
                     HStack {
                         Text(group.name).lineLimit(1)
+                        if group.items.contains(where: { model.ticked.contains($0.url.path) }) {
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.secondary)
+                                .accessibilityLabel("Has selected files")
+                        }
                         Spacer()
                         Text(groupSizeText(group)).foregroundStyle(.secondary).monospacedDigit()
                     }
@@ -164,6 +195,8 @@ private struct GroupView: View {
     @EnvironmentObject private var model: ScanModel
     let group: LeftoverGroup
 
+    private var available: [LeftoverItem] { group.items.filter { !$0.needsAdmin } }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
@@ -172,10 +205,18 @@ private struct GroupView: View {
                      ? "These files match an app that is no longer on this Mac."
                      : "Look at these before deciding. Something about the match is uncertain.")
                     .foregroundStyle(.secondary)
+                if !available.isEmpty {
+                    Toggle("Select all", isOn: Binding(
+                        get: { available.allSatisfy { model.ticked.contains($0.url.path) } },
+                        set: { model.setTicked(available, $0) }))
+                        .padding(.top, 6)
+                }
             }
             .padding(16)
             List(group.items) { item in
-                ItemRow(item: item) { model.reveal(item) }
+                ItemRow(item: item, isTicked: Binding(
+                    get: { model.ticked.contains(item.url.path) },
+                    set: { model.setTicked([item], $0) })) { model.reveal(item) }
             }
             .listStyle(.inset)
         }
@@ -185,16 +226,20 @@ private struct GroupView: View {
 
 private struct ItemRow: View {
     let item: LeftoverItem
+    @Binding var isTicked: Bool
     let reveal: () -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
+            Toggle("Select \(item.url.lastPathComponent)", isOn: $isTicked)
+                .labelsHidden()
+                .disabled(item.needsAdmin)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(item.url.lastPathComponent).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
                     if item.needsAdmin {
                         Image(systemName: "lock.fill").font(.caption).foregroundStyle(.secondary)
-                            .help("Removing this would need an administrator password")
+                            .help("This needs an administrator password, which Sweep can’t use yet")
                             .accessibilityLabel("Needs an administrator password")
                     }
                 }
@@ -223,10 +268,59 @@ private struct ItemRow: View {
     }
 }
 
-private func sizeText(_ bytes: Int64) -> String {
+/// The last look before anything moves.
+private struct ConfirmView: View {
+    @EnvironmentObject private var model: ScanModel
+    @Environment(\.dismiss) private var dismiss
+    let groups: [LeftoverGroup]
+
+    var body: some View {
+        let items = groups.flatMap(\.items)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Clean \(itemCountText(items.count))?").font(.title2.bold())
+            Text("Sweep moves these out of your Library and keeps them, so you can undo. Space is freed (\(totalText(items))) only when you delete them from History.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            List {
+                ForEach(groups) { group in
+                    Section(group.name) {
+                        ForEach(group.items) { item in
+                            HStack {
+                                Text((item.url.path as NSString).abbreviatingWithTildeInPath)
+                                    .lineLimit(1).truncationMode(.middle).help(item.url.path)
+                                Spacer()
+                                if item.confidence == .check { Text("Check this").foregroundStyle(.orange) }
+                                Text(item.size.map(sizeText) ?? "Size hidden").foregroundStyle(.secondary).monospacedDigit()
+                            }
+                        }
+                    }
+                }
+            }
+            .listStyle(.inset)
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Clean") { dismiss(); model.cleanTicked() }.buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(20)
+        .frame(width: 620, height: 440)
+    }
+}
+
+func sizeText(_ bytes: Int64) -> String {
     bytes == 0 ? "Empty" : ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
 }
 
 private func groupSizeText(_ group: LeftoverGroup) -> String {
     group.size == 0 && group.hasUnknownSize ? "Size hidden" : sizeText(group.size)
 }
+
+/// The size of several files, saying so when part of it is hidden.
+private func totalText(_ items: [LeftoverItem]) -> String {
+    let total = items.reduce(Int64(0)) { $0 + ($1.size ?? 0) }
+    guard items.contains(where: { $0.size == nil }) else { return sizeText(total) }
+    return total == 0 ? "hidden size" : "at least \(sizeText(total))"
+}
+
+func itemCountText(_ count: Int) -> String { count == 1 ? "1 item" : "\(count) items" }

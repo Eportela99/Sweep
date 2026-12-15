@@ -53,6 +53,12 @@ public struct LeftoverGroup: Identifiable, Sendable, Hashable {
     public let name: String
     public let items: [LeftoverItem]
 
+    /// The same group with only some of its items, or nil when none remain.
+    public func filtered(_ isIncluded: (LeftoverItem) -> Bool) -> LeftoverGroup? {
+        let kept = items.filter(isIncluded)
+        return kept.isEmpty ? nil : LeftoverGroup(id: id, name: name, items: kept)
+    }
+
     public var size: Int64 { items.reduce(0) { $0 + ($1.size ?? 0) } }
     /// Whether at least one item could not be measured.
     public var hasUnknownSize: Bool { items.contains { $0.size == nil } }
@@ -79,6 +85,13 @@ public struct ScanReport: Sendable {
     public var reviewableSkips: [SkippedEntry] {
         skipped.filter { !$0.reason.hasPrefix("Part of macOS") }
             + unidentified.map { SkippedEntry(path: $0, reason: "macOS hides the owner") }
+    }
+
+    /// The same report without files that were just moved away.
+    func removing(_ paths: Set<String>) -> ScanReport {
+        let remaining = groups.compactMap { $0.filtered { !paths.contains($0.url.path) } }
+        return ScanReport(groups: remaining, skipped: skipped, unreadable: unreadable,
+                          unidentified: unidentified, installedAppCount: installedAppCount)
     }
 
     public var totalSize: Int64 { groups.reduce(0) { $0 + $1.size } }

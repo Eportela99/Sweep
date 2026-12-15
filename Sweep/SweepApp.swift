@@ -15,7 +15,7 @@ struct SweepApp: App {
             CommandGroup(after: .newItem) {
                 Button("Scan for Leftovers") { model.scan() }
                     .keyboardShortcut("r")
-                    .disabled(model.isScanning)
+                    .disabled(model.isBusy)
             }
         }
     }

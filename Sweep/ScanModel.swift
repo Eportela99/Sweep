@@ -8,6 +8,23 @@ final class ScanModel: ObservableObject {
     @Published private(set) var step = ""
     @Published private(set) var hasDiskAccess = DiskAccess.isGranted
     @Published var selection: LeftoverGroup.ID?
+    /// Paths ticked for cleaning. Nothing is ticked until the person does it.
+    @Published private(set) var ticked: Set<String> = []
+    @Published private(set) var records: [RemovalRecord] = []
+    @Published private(set) var isWorking = false
+    @Published var notice: Notice?
+
+    struct Notice: Identifiable {
+        let id = UUID()
+        let title: String
+        let text: String
+        /// A cleaning the person can undo from the message.
+        var undo: RemovalRecord.ID?
+    }
+
+    var isBusy: Bool { isScanning || isWorking }
+
+    init() { reloadHistory() }
 
     /// Selects the list of files that were kept, in place of an app.
     static let leftAloneID = "left-alone"
@@ -15,7 +32,7 @@ final class ScanModel: ObservableObject {
     var selectedGroup: LeftoverGroup? { report?.groups.first { $0.id == selection } }
 
     func scan() {
-        guard !isScanning else { return }
+        guard !isBusy else { return }
         isScanning = true
         step = "Starting"
         hasDiskAccess = DiskAccess.isGranted
@@ -25,9 +42,96 @@ final class ScanModel: ObservableObject {
                     Task { @MainActor [weak self] in self?.step = text }
                 }
             }.value
-            self.report = report
-            if selectedGroup == nil, selection != Self.leftAloneID { selection = report.groups.first?.id }
+            show(report)
             isScanning = false
+        }
+    }
+
+    private func show(_ report: ScanReport) {
+        self.report = report
+        ticked.formIntersection(report.groups.flatMap(\.items).map(\.url.path))
+        if selectedGroup == nil, selection != Self.leftAloneID { selection = report.groups.first?.id }
+    }
+
+    // MARK: Choosing
+
+    /// The ticked files, grouped by app, for the confirmation list.
+    var tickedGroups: [LeftoverGroup] {
+        (report?.groups ?? []).compactMap { $0.filtered { ticked.contains($0.url.path) } }
+    }
+
+    func setTicked(_ items: [LeftoverItem], _ on: Bool) {
+        let paths = items.filter { !$0.needsAdmin }.map(\.url.path)
+        if on { ticked.formUnion(paths) } else { ticked.subtract(paths) }
+    }
+
+    // MARK: Cleaning
+
+    func cleanTicked() {
+        let paths = ticked
+        guard !isBusy, !paths.isEmpty else { return }
+        isWorking = true
+        Task {
+            let outcome = await Task.detached(priority: .userInitiated) { Result { try Cleaner().clean(paths) } }.value
+            isWorking = false
+            reloadHistory()
+            switch outcome {
+            case .failure(let error):
+                notice = Notice(title: "Nothing was cleaned", text: error.localizedDescription)
+            case .success(let result):
+                show(result.report)
+                ticked = []
+                notice = Self.notice(for: result)
+            }
+        }
+    }
+
+    private static func notice(for result: CleanResult) -> Notice {
+        let moved = result.record?.held ?? [], failed = result.record?.failed ?? []
+        var lines: [String] = []
+        if !moved.isEmpty { lines.append("You can undo this now, or later from History. Delete them there to free the space.") }
+        if !failed.isEmpty { lines.append("Not moved:\n" + failed.map(problemLine).joined(separator: "\n")) }
+        if !result.noLongerLeftovers.isEmpty {
+            lines.append("Left alone because they are gone or in use again:\n"
+                + result.noLongerLeftovers.map { ($0 as NSString).lastPathComponent }.joined(separator: "\n"))
+        }
+        return Notice(title: moved.isEmpty ? "Nothing was cleaned" : "Cleaned \(itemCountText(moved.count))",
+                      text: lines.joined(separator: "\n\n"), undo: moved.isEmpty ? nil : result.record?.id)
+    }
+
+    private static func problemLine(_ entry: RemovedEntry) -> String {
+        "\((entry.originalPath as NSString).lastPathComponent): \(entry.note ?? "unknown problem")"
+    }
+
+    // MARK: History
+
+    func reloadHistory() { records = RemovalStore().records() }
+
+    func undo(_ id: RemovalRecord.ID) {
+        change(id, failure: "Some files could not be put back") { try RemovalStore().restore(id) }
+    }
+
+    func deletePermanently(_ id: RemovalRecord.ID) {
+        change(id, failure: "Some files could not be deleted") { try RemovalStore().deletePermanently(id) }
+    }
+
+    private func change(_ id: RemovalRecord.ID, failure: String, _ work: @escaping @Sendable () throws -> RemovalRecord) {
+        guard !isBusy else { return }
+        isWorking = true
+        Task {
+            let outcome = await Task.detached(priority: .userInitiated) { Result { try work() } }.value
+            isWorking = false
+            reloadHistory()
+            switch outcome {
+            case .failure(let error):
+                notice = Notice(title: failure, text: error.localizedDescription)
+            case .success(let record):
+                if !record.held.isEmpty {
+                    notice = Notice(title: failure, text: record.held.map(Self.problemLine).joined(separator: "\n"))
+                }
+                // Files that were put back should show up in the list again.
+                if report != nil, record.entries.contains(where: { $0.status == .restored }) { scan() }
+            }
         }
     }
 
