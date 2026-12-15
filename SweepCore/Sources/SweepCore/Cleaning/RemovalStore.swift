@@ -1,3 +1,14 @@
+//    _____
+//   / ___/      _____  ___  ____
+//   \__ \ | /| / / _ \/ _ \/ __ \
+//  ___/ / |/ |/ /  __/  __/ /_/ /
+// /____/|__/|__/\___/\___/ .___/
+//                       /_/
+// ──────────────────────────────────────
+// Developed by Enrique P.F  ·  Sweep
+// Finds and removes the files deleted apps leave behind.
+// https://github.com/Eportela99/Sweep
+//
 // The holding folder behind Undo and History. Cleaned files are moved here instead of being deleted.
 // Rule for this file: save the plan before moving anything, and never overwrite.
 

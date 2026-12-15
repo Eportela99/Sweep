@@ -1,3 +1,14 @@
+//    _____
+//   / ___/      _____  ___  ____
+//   \__ \ | /| / / _ \/ _ \/ __ \
+//  ___/ / |/ |/ /  __/  __/ /_/ /
+// /____/|__/|__/\___/\___/ .___/
+//                       /_/
+// ──────────────────────────────────────
+// Developed by Enrique P.F  ·  Sweep
+// Finds and removes the files deleted apps leave behind.
+// https://github.com/Eportela99/Sweep
+//
 // The History page: past cleanings and uninstalls, with Undo and permanent delete.
 
 import SwiftUI

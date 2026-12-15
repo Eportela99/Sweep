@@ -1,3 +1,14 @@
+//    _____
+//   / ___/      _____  ___  ____
+//   \__ \ | /| / / _ \/ _ \/ __ \
+//  ___/ / |/ |/ /  __/  __/ /_/ /
+// /____/|__/|__/\___/\___/ .___/
+//                       /_/
+// ──────────────────────────────────────
+// Developed by Enrique P.F  ·  Sweep
+// Finds and removes the files deleted apps leave behind.
+// https://github.com/Eportela99/Sweep
+//
 // The app's memory and its link to SweepCore. Views show what is stored here and call its functions. The real work
 // is done by SweepCore.
 // Slow work runs in the background (Task.detached) so the window never freezes, and the result comes back here to

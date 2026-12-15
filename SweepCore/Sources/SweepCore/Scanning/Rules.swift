@@ -1,3 +1,14 @@
+//    _____
+//   / ___/      _____  ___  ____
+//   \__ \ | /| / / _ \/ _ \/ __ \
+//  ___/ / |/ |/ /  __/  __/ /_/ /
+// /____/|__/|__/\___/\___/ .___/
+//                       /_/
+// ──────────────────────────────────────
+// Developed by Enrique P.F  ·  Sweep
+// Finds and removes the files deleted apps leave behind.
+// https://github.com/Eportela99/Sweep
+//
 // Hand-written knowledge that can't be worked out from file names: odd names, shared parts and words that are too
 // common to mean anything.
 // To teach Sweep about a developer with strange file names, add a VendorRule here and a test in ClassifierTests.

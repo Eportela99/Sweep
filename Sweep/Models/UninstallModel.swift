@@ -1,3 +1,14 @@
+//    _____
+//   / ___/      _____  ___  ____
+//   \__ \ | /| / / _ \/ _ \/ __ \
+//  ___/ / |/ |/ /  __/  __/ /_/ /
+// /____/|__/|__/\___/\___/ .___/
+//                       /_/
+// ──────────────────────────────────────
+// Developed by Enrique P.F  ·  Sweep
+// Finds and removes the files deleted apps leave behind.
+// https://github.com/Eportela99/Sweep
+//
 // The memory of the Uninstall page: the list of apps, the chosen app and the plan for removing it.
 // It borrows ScanModel for messages, history and the busy state.
 
