@@ -1,7 +1,12 @@
+// Stops and starts startup items, so a program doesn't keep running after its files have moved.
+
 import Foundation
+
+// MARK: - Startup items
 
 /// Startup items of the signed-in person. These need no password.
 enum LaunchAgents {
+    /// Keeps only real startup item files, as a safety check.
     static func filter(_ paths: [String]) -> [String] {
         let folders = ["/Library/LaunchAgents/", NSHomeDirectory() + "/Library/LaunchAgents/"]
         return paths.filter { path in path.hasSuffix(".plist") && folders.contains { path.hasPrefix($0) } }
@@ -15,6 +20,7 @@ enum LaunchAgents {
         for path in filter(paths) where FileManager.default.fileExists(atPath: path) { _ = launchctl("bootstrap", path) }
     }
 
+    /// Runs Apple's launchctl tool, which controls startup items. Returns whether it worked.
     private static func launchctl(_ verb: String, _ path: String) -> Bool {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/launchctl")

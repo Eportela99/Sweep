@@ -1,3 +1,5 @@
+// Tests for cleaning, Undo, history and the warnings about personal files.
+
 import XCTest
 @testable import SweepCore
 
@@ -14,11 +16,13 @@ final class CleanerTests: XCTestCase {
     private let files = FileManager.default
     private let nothingInstalled = Inventory(apps: [])
 
+    // Runs before each test: makes an empty temporary folder.
     override func setUpWithError() throws {
         base = files.temporaryDirectory.appendingPathComponent("SweepCleanTests-" + UUID().uuidString)
         try files.createDirectory(at: library, withIntermediateDirectories: true)
     }
 
+    // Runs after each test: removes it again.
     override func tearDownWithError() throws {
         try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: library.path)
         try files.removeItem(at: base)

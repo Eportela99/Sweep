@@ -1,5 +1,10 @@
+// Cleans the leftovers a person chose. It scans again first, so a file that is back in use is never moved.
+
 import Foundation
 
+// MARK: - Result
+
+/// What a cleaning did.
 public struct CleanResult: Sendable {
     /// Nil when nothing chosen was still a leftover.
     public let record: RemovalRecord?
@@ -8,6 +13,8 @@ public struct CleanResult: Sendable {
     /// What is left after cleaning.
     public let report: ScanReport
 }
+
+// MARK: - Cleaner
 
 /// Moves chosen leftovers into the holding folder.
 public struct Cleaner: Sendable {
@@ -26,8 +33,10 @@ public struct Cleaner: Sendable {
         return try clean(paths, inventory: InventoryBuilder.build())
     }
 
+    /// The same with a known list of apps, so tests can run without looking at this Mac.
     func clean(_ paths: Set<String>, inventory: Inventory) throws -> CleanResult {
         let report = scanner.scan(inventory: inventory)
+        // Keep only paths that the new scan still reports. Everything else is ignored, whatever was asked for.
         let chosen = report.groups.flatMap { group in
             group.items.filter { paths.contains($0.url.path) }.map { (app: group.name, item: $0) }
         }

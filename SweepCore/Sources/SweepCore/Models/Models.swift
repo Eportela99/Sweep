@@ -1,4 +1,9 @@
+// The basic types the rest of SweepCore passes around: an app, a leftover file, a group of them and a scan result.
+// They only hold information and do no work.
+
 import Foundation
+
+// MARK: - How sure Sweep is
 
 /// How sure the scanner is that a file belongs to an app that is gone.
 public enum Confidence: String, Sendable, Codable {
@@ -7,6 +12,8 @@ public enum Confidence: String, Sendable, Codable {
     /// Only a name matched, or a copy of the app still exists somewhere. A person should look.
     case check
 }
+
+// MARK: - Apps
 
 /// An app found on this Mac.
 public struct KnownApp: Sendable, Hashable {
@@ -32,6 +39,8 @@ public struct KnownApp: Sendable, Hashable {
         self.isInstalled = isInstalled
     }
 }
+
+// MARK: - Leftovers
 
 /// One file or folder left behind.
 public struct LeftoverItem: Identifiable, Sendable, Hashable {
@@ -61,19 +70,25 @@ public struct LeftoverGroup: Identifiable, Sendable, Hashable {
         return kept.isEmpty ? nil : LeftoverGroup(id: id, name: name, items: kept)
     }
 
+    /// Total size of the items that could be measured.
     public var size: Int64 { items.reduce(0) { $0 + ($1.size ?? 0) } }
     /// Whether at least one item could not be measured.
     public var hasUnknownSize: Bool { items.contains { $0.size == nil } }
+    /// Every kind of personal file found in the group.
     public var personal: Set<PersonalFiles> { items.reduce(into: []) { $0.formUnion($1.personal) } }
     /// A group is only as certain as its least certain item.
     public var confidence: Confidence { items.allSatisfy { $0.confidence == .strong } ? .strong : .check }
 }
 
+// MARK: - Scan result
+
+/// A file that Sweep left alone, and why.
 public struct SkippedEntry: Sendable, Hashable {
     public let path: String
     public let reason: String
 }
 
+/// Everything one scan found.
 public struct ScanReport: Sendable {
     public let groups: [LeftoverGroup]
     public let skipped: [SkippedEntry]
@@ -97,6 +112,7 @@ public struct ScanReport: Sendable {
                           unidentified: unidentified, installedAppCount: installedAppCount)
     }
 
+    // Totals for the top of the results page.
     public var totalSize: Int64 { groups.reduce(0) { $0 + $1.size } }
     public var itemCount: Int { groups.reduce(0) { $0 + $1.items.count } }
 }

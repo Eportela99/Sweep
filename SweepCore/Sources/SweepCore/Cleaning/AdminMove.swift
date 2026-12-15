@@ -1,10 +1,17 @@
+// Writes the script that moves system files. This is the most sensitive part of Sweep, because it runs with full
+// rights.
+// Keep it small, change it with care and run AdminMoveTests after every change.
+
 import Foundation
+
+// MARK: - Script builder
 
 /// Builds the only script Sweep ever runs as an administrator. It moves, puts back or deletes files in one
 /// holding folder that belongs to the administrator, so no other program can swap a file before it is put back.
 ///
 /// Layout: `<root>/<record id>/<entry id>/<held name>`, next to a file called `origin` with the original path.
 struct AdminMove {
+    /// One file to move.
     struct Item {
         let id: Int
         let original: String
@@ -14,6 +21,7 @@ struct AdminMove {
     let root: URL
     let record: UUID
 
+    /// Script that stops services and moves files into the holding folder.
     func hold(_ items: [Item], firstIsRequired: Bool) -> String {
         let daemons = items.map(\.original).filter(Self.isDaemon)
         var lines = [prelude]
@@ -33,6 +41,7 @@ struct AdminMove {
         return finish(lines)
     }
 
+    /// Script that puts files back and starts their services again.
     func restore(_ items: [Item]) -> String {
         var lines = [prelude] + items.map { "give \($0.id) \(quote($0.original)) \(quote($0.heldName))" }
         // Only now, because a service may need other files from the same list.
@@ -42,6 +51,7 @@ struct AdminMove {
         return finish(lines)
     }
 
+    /// Script that deletes held files for good.
     func delete(_ items: [Item]) -> String {
         finish([prelude] + items.map { "drop \($0.id)" })
     }
@@ -57,16 +67,20 @@ struct AdminMove {
         return result
     }
 
+    /// Whether a file describes a background service.
     private static func isDaemon(_ path: String) -> Bool {
         path.hasPrefix("/Library/LaunchDaemons/") && path.hasSuffix(".plist")
     }
 
+    /// Joins the lines and tidies up the empty folder.
     private func finish(_ lines: [String]) -> String {
         (lines + ["rmdir \"$rec\" 2>/dev/null", "exit 0"]).joined(separator: "\n")
     }
 
+    /// Wraps text in quotes so the shell reads it as plain text, never as a command.
     private func quote(_ text: String) -> String { "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'" }
 
+    /// The start of every script: safety checks, then the small functions hold, give and drop.
     private var prelude: String {
         """
         PATH=/usr/bin:/bin:/usr/sbin:/sbin; export PATH; umask 022

@@ -1,3 +1,5 @@
+// Tests for finding an app's files and removing them, with made-up apps in a temporary folder.
+
 import XCTest
 @testable import SweepCore
 
@@ -21,6 +23,7 @@ final class UninstallerTests: XCTestCase {
     private var painter: KnownApp { app("Painter", "com.acme.painter", team: "ABCDE12345") }
     private var writer: KnownApp { app("Scribe", "com.acme.scribe", team: "ABCDE12345") }
 
+    // Runs before each test: makes two small pretend apps with files.
     override func setUpWithError() throws {
         base = files.temporaryDirectory.appendingPathComponent("SweepUninstallTests-" + UUID().uuidString)
         for path in ["Applications/Painter.app/Contents/MacOS/Painter", "Applications/Scribe.app/Contents/MacOS/Scribe",
@@ -32,6 +35,7 @@ final class UninstallerTests: XCTestCase {
         }
     }
 
+    // Runs after each test: removes everything again.
     override func tearDownWithError() throws {
         try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: base.path + "/Applications")
         try files.removeItem(at: base)

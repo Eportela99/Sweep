@@ -1,4 +1,9 @@
+// The holding folder behind Undo and History. Cleaned files are moved here instead of being deleted.
+// Rule for this file: save the plan before moving anything, and never overwrite.
+
 import Foundation
+
+// MARK: - Folders and setup
 
 /// Holds cleaned files until they are put back or deleted for good, and remembers both.
 ///
@@ -28,11 +33,15 @@ public struct RemovalStore: Sendable {
     }
     public static var standardRoot: URL { ownFolder.appendingPathComponent("Removed") }
 
+    // MARK: Reading the history
+
     /// Newest first. A record that can't be read is left on disk and not listed.
     public func records() -> [RemovalRecord] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
         return names.compactMap { UUID(uuidString: $0) }.compactMap(load).sorted { $0.date > $1.date }
     }
+
+    // MARK: Moving files out
 
     /// Moves items into the holding folder. The plan is saved before the first file moves,
     /// so an interrupted cleaning can still be undone.
@@ -48,6 +57,7 @@ public struct RemovalStore: Sendable {
         // Whatever could not be moved goes back to work.
         defer { LaunchAgents.start(agents) }
 
+        // Moves one ordinary file. A problem is noted on that file and the others carry on.
         func move(_ index: Int) {
             let entry = record.entries[index], target = heldURL(entry, in: record)
             do {
@@ -55,6 +65,7 @@ public struct RemovalStore: Sendable {
                 try FileManager.default.moveItem(atPath: entry.originalPath, toPath: target.path)
             } catch { fail(&record.entries[index], Self.explain(error)) }
         }
+        // When an app can't be moved, its files must stay too, or the app would lose its settings.
         func stopIfFirstFailed() -> Bool {
             guard firstIsRequired, let first = record.entries.first, first.status == .failed else { return false }
             for index in record.entries.indices.dropFirst() {
@@ -91,6 +102,8 @@ public struct RemovalStore: Sendable {
         return record
     }
 
+    // MARK: Undo and permanent delete
+
     /// Puts files back where they were. Never overwrites: a file whose place is taken stays held.
     /// Give an app's name to leave the rest of the cleaning as it is.
     public func restore(_ id: UUID, app: String? = nil) throws -> RemovalRecord {
@@ -112,13 +125,15 @@ public struct RemovalStore: Sendable {
                    admin: { $0.delete($1) }) { _, held in try FileManager.default.removeItem(at: held) }
     }
 
-    // MARK: Private
+    // MARK: Shared steps
 
+    /// An error with a message the person can read.
     private struct Problem: LocalizedError {
         let errorDescription: String?
         init(_ text: String) { errorDescription = text }
     }
 
+    /// Marks a file as not moved, with the reason.
     private func fail(_ entry: inout RemovedEntry, _ note: String) {
         entry.status = .failed
         entry.note = note
@@ -176,14 +191,19 @@ public struct RemovalStore: Sendable {
         }
     }
 
+    // MARK: Files on disk
+
+    /// Where one cleaning is kept.
     private func folder(_ id: UUID) -> URL { root.appendingPathComponent(id.uuidString) }
 
+    /// Where one held file is, in the person's folder or the administrator's.
     private func heldURL(_ entry: RemovedEntry, in record: RemovalRecord) -> URL {
         let parent = entry.needsAdmin ? systemRoot.appendingPathComponent("\(record.id.uuidString)/\(entry.id)")
             : folder(record.id).appendingPathComponent("files/\(entry.id)")
         return parent.appendingPathComponent(entry.heldName)
     }
 
+    /// Reads one record from disk and checks it against the files that are really there.
     private func load(_ id: UUID) -> RemovalRecord? {
         guard let data = try? Data(contentsOf: folder(id).appendingPathComponent("record.json")),
               var record = try? JSONDecoder().decode(RemovalRecord.self, from: data), record.id == id else { return nil }
@@ -203,6 +223,7 @@ public struct RemovalStore: Sendable {
         return record
     }
 
+    /// Writes one record. "Atomic" means the old file is replaced only once the new one is complete.
     private func save(_ record: RemovalRecord) throws {
         try FileManager.default.createDirectory(at: folder(record.id), withIntermediateDirectories: true)
         let encoder = JSONEncoder()
@@ -215,6 +236,7 @@ public struct RemovalStore: Sendable {
         (try? FileManager.default.attributesOfItem(atPath: path)) != nil
     }
 
+    /// Turns a system error into a sentence the person can use.
     private static func explain(_ error: Error) -> String {
         if error is Problem { return error.localizedDescription }
         let cocoa = error as NSError

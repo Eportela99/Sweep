@@ -1,5 +1,10 @@
+// The look of the app in one place: colors, glass panels, cards and other small pieces used by more than one page.
+// To change a color or the shape of the cards, change it here and every page follows.
+
 import SwiftUI
 import SweepCore
+
+// MARK: - Colors
 
 extension Color {
     /// The teal of the app icon: darker on light backgrounds so text and buttons stay readable.
@@ -12,6 +17,7 @@ extension Color {
     /// Gives each app in a list its own color, shared by its tile and its part of the size bar.
     static func tile(_ index: Int) -> Color { tiles[index % tiles.count] }
 
+    // Builds a color from two web-style numbers (0xRRGGBB) and picks one to match light or dark mode.
     private init(light: Int, dark: Int) {
         self.init(nsColor: NSColor(name: nil) { appearance in
             let hex = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
@@ -21,11 +27,15 @@ extension Color {
     }
 }
 
+// MARK: - Surfaces and buttons
+
 extension View {
     /// A panel that floats above content: Liquid Glass where macOS has it, frosted material before that.
     @ViewBuilder
     func floatingPanel() -> some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        // #available asks which macOS is running, so one app can use new features and still work on older
+        // versions.
         if #available(macOS 26, *) {
             glassEffect(.regular, in: shape)
         } else {
@@ -59,6 +69,8 @@ extension View {
     }
 }
 
+// MARK: - Icons and labels
+
 /// The first letter of an app that is no longer here to lend its icon.
 struct Monogram: View {
     let name: String
@@ -78,6 +90,7 @@ struct Monogram: View {
     }
 }
 
+/// The real icon of an installed app, asked from macOS.
 struct AppIcon: View {
     let path: String
     let size: CGFloat
@@ -90,6 +103,7 @@ struct AppIcon: View {
     }
 }
 
+/// A small rounded label, such as "Check this".
 struct Pill: View {
     let text: String
     let color: Color
@@ -104,6 +118,8 @@ struct Pill: View {
     }
 }
 
+// MARK: - Notes and messages
+
 /// Points out files that can't be replaced once they are gone.
 struct PersonalNote: View {
     private let text: String
@@ -115,6 +131,7 @@ struct PersonalNote: View {
     }
 }
 
+/// Warns that macOS will ask for a password.
 struct PasswordNote: View {
     var body: some View {
         Label("macOS will ask for an administrator password. Sweep never sees it.", systemImage: "lock.fill")
@@ -150,6 +167,9 @@ struct NoticeAlert: ViewModifier {
     }
 }
 
+// MARK: - Text helpers
+
+/// Turns bytes into text such as "3.4 MB". The space can't break, so a size never splits over two lines.
 func sizeText(_ bytes: Int64) -> String {
     bytes == 0 ? "Empty" : ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
         .replacingOccurrences(of: " ", with: "\u{00A0}")
@@ -162,4 +182,5 @@ func totalText(_ items: [LeftoverItem]) -> String {
     return total == 0 ? "hidden size" : "at least \(sizeText(total))"
 }
 
+/// "1 item" or "5 items".
 func itemCountText(_ count: Int) -> String { count == 1 ? "1 item" : "\(count) items" }

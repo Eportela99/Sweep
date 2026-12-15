@@ -1,4 +1,10 @@
+// Walks through the folders in Locations, asks the Classifier about each entry and collects the answers in a
+// ScanReport.
+// It only reads. Nothing in this file can change or delete anything.
+
 import Foundation
+
+// MARK: - Scanning
 
 /// Looks for files left by apps that are no longer installed. Only reads, never changes anything.
 public struct LeftoverScanner: Sendable {
@@ -8,17 +14,20 @@ public struct LeftoverScanner: Sendable {
         self.locations = locations
     }
 
+    /// Finds the installed apps, then scans.
     public func scan(progress: @Sendable (String) -> Void = { _ in }) -> ScanReport {
         progress("Finding installed apps")
         return scan(inventory: InventoryBuilder.build(), progress: progress)
     }
 
+    /// Scans with a list of apps that is already known. Tests and the uninstaller use this one.
     public func scan(inventory: Inventory, progress: @Sendable (String) -> Void = { _ in }) -> ScanReport {
         let classifier = Classifier(inventory: inventory)
         var found: [String: (names: [String], items: [LeftoverItem])] = [:]
         var skipped: [SkippedEntry] = [], unreadable: [String] = [], unidentified: [String] = []
         let nested = Set(locations.map(\.path))
 
+        // Look in each folder, one entry at a time.
         for location in locations {
             progress("Checking \(location.path)")
             guard FileManager.default.fileExists(atPath: location.path) else { continue }
@@ -37,11 +46,13 @@ public struct LeftoverScanner: Sendable {
                 if verdict == .unidentified, let owner = Self.containerOwner(path) {
                     verdict = classifier.classify(owner)
                 }
+                // Sort the entry by the classifier's answer.
                 switch verdict {
                 case .skip(let reason):
                     skipped.append(SkippedEntry(path: path, reason: reason))
                 case .unidentified:
                     unidentified.append(path)
+                // A possible leftover still has to pass a few checks that need to look at the file itself.
                 case .leftover(let key, let name, var confidence, var reason):
                     if let app = inventory.app(signingContentsOf: path) {
                         skipped.append(SkippedEntry(path: path, reason: "Same developer as \(app.name)"))
@@ -74,6 +85,7 @@ public struct LeftoverScanner: Sendable {
             }
         }
 
+        // Turn the collected items into one group per app, largest first.
         let groups = found.map { key, value in
             // Prefer the spelling with the most capitals: "PhotoBox" over "photobox".
             let name = value.names.max { $0.filter(\.isUppercase).count < $1.filter(\.isUppercase).count } ?? key
@@ -84,6 +96,9 @@ public struct LeftoverScanner: Sendable {
                           installedAppCount: inventory.installed.count)
     }
 
+    // MARK: Looking at files
+
+    /// Containers can have random names. This reads the real owner from a file that macOS keeps inside.
     private static func containerOwner(_ path: String) -> String? {
         let file = path + "/.com.apple.containermanagerd.metadata.plist"
         return NSDictionary(contentsOfFile: file)?["MCMMetadataIdentifier"] as? String
@@ -97,6 +112,7 @@ public struct LeftoverScanner: Sendable {
         return program.flatMap { $0.hasPrefix("/") ? $0 : nil }
     }
 
+    /// What measuring a file can tell.
     struct Facts {
         var size: Int64? = 0
         var modified: Date?
@@ -105,6 +121,7 @@ public struct LeftoverScanner: Sendable {
         var personal: Set<PersonalFiles> = []
     }
 
+    /// Works out size, date, owner and whether there are personal files inside.
     static func measure(_ path: String) -> Facts {
         var facts = Facts()
         let url = URL(fileURLWithPath: path)

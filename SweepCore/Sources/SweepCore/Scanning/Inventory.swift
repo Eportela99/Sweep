@@ -1,8 +1,14 @@
+// Turns the list of apps into lookup tables, so "does any app own this?" can be answered quickly for hundreds of
+// files.
+
 import Foundation
+
+// MARK: - Inventory
 
 /// What is on this Mac, prepared for quick lookups.
 public struct Inventory: Sendable {
     public let apps: [KnownApp]
+    /// Sweep's own identifier, so it never treats itself as a leftover.
     static let ownIdentifier = "com.elportela.Sweep"
     let systemNames: Set<String>
     let toolNames: Set<String>
@@ -29,6 +35,7 @@ public struct Inventory: Sendable {
         self.toolNames = Set(toolNames.map(Names.normalize))
         installed = apps.filter(\.isInstalled)
 
+        // Small helpers used only while building the tables.
         func ids(_ list: [KnownApp]) -> [(id: String, app: KnownApp)] {
             list.flatMap { app in app.identifiers.map { (id: $0.lowercased(), app: app) } }
         }
@@ -48,6 +55,7 @@ public struct Inventory: Sendable {
         names = nameTable(installed)
         copyNames = nameTable(apps.filter { !$0.isInstalled })
 
+        // Each table leads from one kind of clue (developer, team, shared folder, word) to the app behind it.
         var vendors: [String: KnownApp] = [:], teams: [String: KnownApp] = [:]
         var groups: [String: KnownApp] = [:], companies: [String: KnownApp] = [:]
         var words: [String: KnownApp] = [:]
@@ -99,29 +107,37 @@ public struct Inventory: Sendable {
         return departing?.identifiers.contains { id == $0.lowercased() || id.hasPrefix($0.lowercased() + ".") } ?? false
     }
 
+    /// Whether an identifier belongs to a library that many apps use.
     static func isShared(_ identifier: String) -> Bool {
         let id = identifier.lowercased()
         return Rules.sharedComponents.contains { id == $0 || id.hasPrefix($0 + ".") }
     }
 
+    /// Whether two identifiers belong together, such as com.acme.editor and com.acme.editor.helper.
     private static func related(_ a: String, _ b: String) -> Bool {
         a == b || a.hasPrefix(b + ".") || (b.hasPrefix(a + ".") && a.split(separator: ".").count >= 3)
     }
 
+    // MARK: Lookups
+
+    /// The installed app with this identifier.
     func installedApp(identifier: String) -> KnownApp? {
         let id = identifier.lowercased()
         return installedIDs.first { Self.related(id, $0.id) }?.app
     }
 
+    /// An app with this identifier outside the Applications folders.
     func copy(identifier: String) -> KnownApp? {
         let id = identifier.lowercased()
         return copyIDs.first { Self.related(id, $0.id) }?.app
     }
 
+    // The same question asked by name, by developer team and by shared folder.
     func copy(name: String) -> KnownApp? { copyNames[Names.normalize(name)] }
     func app(team: String) -> KnownApp? { teams[team] }
     func app(declaringGroup name: String) -> KnownApp? { groups[name.lowercased()] }
 
+    /// An installed app from the same developer.
     func app(sharingDeveloperOf id: String) -> KnownApp? {
         guard let vendor = Names.vendorPrefix(id) else { return nil }
         if let app = vendors[vendor] { return app }
@@ -139,6 +155,7 @@ public struct Inventory: Sendable {
         return nil
     }
 
+    /// An installed app whose name looks related. The loosest check, so it runs last.
     func app(named text: String) -> KnownApp? {
         let name = Names.normalize(text)
         if let exact = names[name] ?? companies[name] { return exact }
@@ -153,6 +170,7 @@ public struct Inventory: Sendable {
         return words.first { parts.contains($0.word) }?.app
     }
 
+    /// An installed app covered by a hand-written rule.
     func hasApp(matching rule: VendorRule) -> KnownApp? {
         installedIDs.first { entry in
             rule.identifierPrefixes.contains { entry.id == $0 || entry.id.hasPrefix($0 + ".") }

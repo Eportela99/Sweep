@@ -1,8 +1,14 @@
+// Finds every app on this Mac and reads who made it. It is the first step of each scan: Sweep must know what is
+// installed before it can say what is left over.
+
 import AppKit
 import Security
 
+// MARK: - Collecting apps
+
 /// Finds the apps on this Mac.
 public enum InventoryBuilder {
+    /// Looks in the Applications folders, then at running apps, then asks Spotlight for copies elsewhere.
     public static func build(home: String = NSHomeDirectory()) -> Inventory {
         let roots = ["/Applications", home + "/Applications", "/System/Applications"]
         var apps: [KnownApp] = []
@@ -31,6 +37,7 @@ public enum InventoryBuilder {
         return Inventory(apps: apps, systemNames: systemNames(), toolNames: toolNames(home: home))
     }
 
+    /// Finds apps in a folder and its subfolders, down to a set depth.
     static func bundles(in folder: URL, depth: Int) -> [URL] {
         guard depth > 0, let children = try? FileManager.default.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: [.isDirectoryKey]) else { return [] }
@@ -40,6 +47,8 @@ public enum InventoryBuilder {
             return isFolder ? bundles(in: child, depth: depth - 1) : []
         }
     }
+
+    // MARK: Reading one app
 
     /// Returns nil for an empty shell, such as a game folder that Steam left after uninstalling.
     static func read(_ url: URL, installed: Bool) -> KnownApp? {
@@ -61,6 +70,7 @@ public enum InventoryBuilder {
                         teamID: signature.team, appGroups: signature.groups, isInstalled: installed)
     }
 
+    /// Reads an app's Info.plist, the file that holds its name and identifier.
     private static func infoPlist(of bundle: URL) -> [String: Any]? {
         for path in ["Contents/Info.plist", "Info.plist", "Resources/Info.plist"] {
             if let data = try? Data(contentsOf: bundle.appendingPathComponent(path)),
@@ -71,8 +81,10 @@ public enum InventoryBuilder {
         return nil
     }
 
+    /// Kinds of helpers that live inside an app.
     private static let nestedKinds: Set<String> = ["app", "appex", "xpc", "systemextension", "plugin", "prefPane"]
 
+    /// Collects the identifiers of helpers inside an app, because they leave files under their own names.
     private static func nestedIdentifiers(in folder: URL, depth: Int) -> [String] {
         guard depth > 0, let children = try? FileManager.default.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey]) else { return [] }
@@ -89,10 +101,12 @@ public enum InventoryBuilder {
         return found
     }
 
+    /// Names of the programs inside an app.
     private static func programs(in bundle: URL) -> [String] {
         (try? FileManager.default.contentsOfDirectory(atPath: bundle.appendingPathComponent("Contents/MacOS").path)) ?? []
     }
 
+    /// Reads the app's signature: the developer's team ID and the shared folders it declares.
     private static func signature(of bundle: URL) -> (team: String?, groups: [String]) {
         var code: SecStaticCode?
         guard SecStaticCodeCreateWithPath(bundle as CFURL, [], &code) == errSecSuccess, let code else { return (nil, []) }
@@ -105,6 +119,9 @@ public enum InventoryBuilder {
                 entitlements?["com.apple.security.application-groups"] as? [String] ?? [])
     }
 
+    // MARK: Other things on this Mac
+
+    /// Asks Spotlight for every app, wherever it is.
     private static func spotlightApps() -> [String] {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/mdfind")
@@ -140,6 +157,7 @@ public enum InventoryBuilder {
         return names
     }
 
+    /// Names of command-line tools, such as those from Homebrew.
     private static func toolNames(home: String) -> Set<String> {
         let folders = ["/opt/homebrew/bin", "/opt/homebrew/Cellar", "/opt/homebrew/Caskroom",
                        "/usr/local/bin", "/usr/local/Cellar", "/usr/local/Caskroom", "/opt/local/bin",

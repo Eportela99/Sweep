@@ -1,6 +1,9 @@
+// The Uninstall page: a grid of apps, then one app with its files, then a confirmation.
+
 import SwiftUI
 import SweepCore
 
+/// Shows the grid until an app is chosen.
 struct UninstallView: View {
     @EnvironmentObject private var shared: ScanModel
     @EnvironmentObject private var model: UninstallModel
@@ -8,6 +11,7 @@ struct UninstallView: View {
     @State private var isConfirming = false
     @State private var isHelperOff = false
 
+    /// The apps that match the search field.
     private var apps: [KnownApp] {
         search.isEmpty ? model.apps : model.apps.filter { $0.name.localizedCaseInsensitiveContains(search) }
     }
@@ -48,6 +52,9 @@ struct UninstallView: View {
         }
     }
 
+    // MARK: App grid
+
+    /// All apps as icons. The grid fits as many columns as the window allows.
     private var grid: some View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 118, maximum: 150), spacing: 12)], spacing: 12) {
@@ -65,6 +72,9 @@ struct UninstallView: View {
         }
     }
 
+    // MARK: One app
+
+    /// The chosen app and its files, or a spinner while the plan is made.
     @ViewBuilder
     private var details: some View {
         if let plan = model.plan {
@@ -83,6 +93,7 @@ struct UninstallView: View {
         }
     }
 
+    /// Icon, name and size.
     private func header(_ plan: UninstallPlan) -> some View {
         HStack(spacing: 18) {
             AppIcon(path: plan.app.path, size: 88)
@@ -94,6 +105,7 @@ struct UninstallView: View {
         }
     }
 
+    /// Explains why Sweep won't remove this app itself, with a button for its own uninstaller.
     private func blockerCard(_ blocker: UninstallBlocker) -> some View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: "hand.raised.fill").font(.title2).foregroundStyle(Color.caution).accessibilityHidden(true)
@@ -109,6 +121,7 @@ struct UninstallView: View {
         .background(Color.caution.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
+    /// The card with the app's files.
     @ViewBuilder
     private func files(_ plan: UninstallPlan) -> some View {
         if plan.files.isEmpty {
@@ -139,6 +152,7 @@ struct UninstallView: View {
         }
     }
 
+    /// The floating bar with the total and the Uninstall button.
     private func actionBar(_ plan: UninstallPlan) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 1) {
@@ -159,6 +173,9 @@ struct UninstallView: View {
     }
 }
 
+// MARK: - Grid tile
+
+/// One app in the grid, lighting up under the pointer.
 private struct AppTile: View {
     let app: KnownApp
     let open: () -> Void
@@ -184,6 +201,9 @@ private struct AppTile: View {
     }
 }
 
+// MARK: - Confirmation
+
+/// The last look before an app is removed: every file, and every warning that applies.
 struct ConfirmUninstallView: View {
     @Environment(\.dismiss) private var dismiss
     let plan: UninstallPlan

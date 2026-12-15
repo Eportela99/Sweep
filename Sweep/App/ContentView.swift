@@ -1,6 +1,12 @@
+// The frame around every page: the sidebar on the left and the chosen page on the right.
+// To add a page, add a case to Page, give it a symbol, and show its view in the switch below.
+
 import SwiftUI
 import SweepCore
 
+// MARK: - Pages
+
+/// The pages in the sidebar. The text is what the person reads.
 enum Page: String, CaseIterable, Identifiable {
     case leftovers = "Leftovers"
     case uninstall = "Uninstall"
@@ -8,6 +14,7 @@ enum Page: String, CaseIterable, Identifiable {
 
     var id: Self { self }
 
+    /// The SF Symbol (Apple's built-in icons) next to the page's name.
     var symbol: String {
         switch self {
         case .leftovers: return "magnifyingglass"
@@ -17,12 +24,17 @@ enum Page: String, CaseIterable, Identifiable {
     }
 }
 
+// MARK: - Main window
+
+/// Sidebar plus the selected page.
 struct ContentView: View {
     @EnvironmentObject private var model: ScanModel
+    // @State is a value this view owns. When it changes, SwiftUI draws the view again.
     @State var page: Page? = .leftovers
 
     var body: some View {
         NavigationSplitView {
+            // Left side: the list of pages, with the disk access note below it.
             List(Page.allCases, selection: $page) { page in
                 Label(page.rawValue, systemImage: page.symbol)
                     .badge(count(for: page))
@@ -33,6 +45,7 @@ struct ContentView: View {
                 if !model.hasDiskAccess { DiskAccessCard().padding(10) }
             }
         } detail: {
+            // Right side: the page itself.
             Group {
                 switch page ?? .leftovers {
                 case .leftovers: LeftoversView()
@@ -51,6 +64,7 @@ struct ContentView: View {
         }
     }
 
+    /// The small number next to a page: apps with leftovers, or cleanings that can still be undone.
     private func count(for page: Page) -> Int {
         switch page {
         case .leftovers: return model.report?.groups.count ?? 0
@@ -60,6 +74,9 @@ struct ContentView: View {
     }
 }
 
+// MARK: - Disk access note
+
+/// Explains Full Disk Access and opens the right page in System Settings. Shown only while access is off.
 private struct DiskAccessCard: View {
     @EnvironmentObject private var model: ScanModel
 

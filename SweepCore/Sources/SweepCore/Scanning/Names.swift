@@ -1,6 +1,12 @@
+// Tools for comparing names. Files are named in many ways, so names are cleaned up before they are compared.
+
 import Foundation
 
+// MARK: - Comparing names
+
+/// Small text helpers. An enum without cases is a common way to group functions in Swift.
 enum Names {
+    /// First parts that identifiers usually start with, as in com.acme.editor.
     static let topLevel: Set<String> = [
         "com", "org", "net", "io", "dev", "app", "me", "co", "ai", "tv", "eu", "us", "uk", "de", "fr", "es", "it",
         "jp", "cn", "kr", "nl", "se", "no", "fi", "dk", "pl", "ru", "ch", "at", "be", "ca", "au", "br", "in", "is",
@@ -12,6 +18,7 @@ enum Names {
         String(text.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) })
     }
 
+    /// Splits text into lowercase words.
     static func words(_ text: String) -> [String] {
         text.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
     }
@@ -27,6 +34,8 @@ enum Names {
     }
 }
 
+// MARK: - Taking a file name apart
+
 /// An entry's file name taken apart into the pieces worth matching.
 struct EntryName: Sendable {
     let raw: String
@@ -34,10 +43,12 @@ struct EntryName: Sendable {
     let core: String
     let teamID: String?
 
+    /// Endings that say nothing about the owner.
     private static let suffixes = [
         ".plist", ".binarycookies", ".savedstate", ".xml", ".lockfile", ".localized", ".shipit", ".bak", ".license",
     ]
 
+    // Peels the name layer by layer: leading dots, log numbers, endings, codes, team ID and group prefix.
     init(_ raw: String) {
         self.raw = raw
         var name = raw
@@ -68,6 +79,7 @@ struct EntryName: Sendable {
         teamID = team
     }
 
+    /// True for names that are only a random ID. macOS uses these for some containers.
     var isAnonymous: Bool {
         raw.range(of: #"^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$"#, options: .regularExpression) != nil
     }

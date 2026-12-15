@@ -1,11 +1,18 @@
+// The history types: what was moved, where it came from and what happened to it since.
+// Codable lets Swift turn them into a JSON file and back, which is how the history survives a restart.
+
 import Foundation
+
+// MARK: - One file
 
 /// One file or folder Sweep tried to move out of the Library.
 public struct RemovedEntry: Identifiable, Sendable, Hashable, Codable {
     public enum Status: String, Sendable, Codable {
         /// In Sweep's holding folder, can be put back.
         case held
+        /// Back in its original place.
         case restored
+        /// Deleted for good.
         case deleted
         /// Never moved. `note` says why.
         case failed
@@ -23,11 +30,14 @@ public struct RemovedEntry: Identifiable, Sendable, Hashable, Codable {
     public internal(set) var admin: Bool?
 
     public var needsAdmin: Bool { admin ?? false }
+    /// The file's name without its folder.
     var name: String { (originalPath as NSString).lastPathComponent }
     public var isApp: Bool { name.hasSuffix(".app") }
     /// A held app gets another ending, so macOS doesn't offer to open it.
     var heldName: String { isApp ? name + ".held" : name }
 }
+
+// MARK: - One cleaning
 
 /// Everything moved by one cleaning.
 public struct RemovalRecord: Identifiable, Sendable, Hashable, Codable {
@@ -35,6 +45,7 @@ public struct RemovalRecord: Identifiable, Sendable, Hashable, Codable {
     public let date: Date
     public internal(set) var entries: [RemovedEntry]
 
+    // Shortcuts for the questions the app asks most. They are worked out each time, so they can't go out of date.
     public var held: [RemovedEntry] { entries.filter { $0.status == .held } }
     public var failed: [RemovedEntry] { entries.filter { $0.status == .failed } }
     public var heldSize: Int64 { held.reduce(0) { $0 + ($1.size ?? 0) } }

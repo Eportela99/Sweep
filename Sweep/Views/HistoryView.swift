@@ -1,5 +1,9 @@
+// The History page: past cleanings and uninstalls, with Undo and permanent delete.
+
 import SwiftUI
 import SweepCore
+
+// MARK: - Page
 
 /// Past cleanings, with Undo and permanent delete.
 struct HistoryView: View {
@@ -43,6 +47,7 @@ struct HistoryView: View {
             }
         }
         .onAppear { model.reloadHistory() }
+        // Asks before deleting for good, because that can't be undone.
         .confirmationDialog(
             "Permanently delete \(itemCountText(deleting?.part.held.count ?? 0))?",
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
@@ -58,6 +63,7 @@ struct HistoryView: View {
         }
     }
 
+    /// How much space the held files still take up.
     private var summary: some View {
         let held = model.records.reduce(Int64(0)) { $0 + $1.heldSize }
         return VStack(alignment: .leading, spacing: 4) {
@@ -69,6 +75,9 @@ struct HistoryView: View {
     }
 }
 
+// MARK: - Card for one cleaning
+
+/// Click to open it. When it covers several apps, each one gets its own Undo and Delete.
 private struct RecordCard: View {
     let record: RemovalRecord
     /// Both take the app to act on, or nil for the whole cleaning.
@@ -136,6 +145,7 @@ private struct RecordCard: View {
         .card()
     }
 
+    /// One file and what happened to it.
     private func entryRow(_ entry: RemovedEntry) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text((entry.originalPath as NSString).abbreviatingWithTildeInPath)
@@ -147,6 +157,7 @@ private struct RecordCard: View {
         }
     }
 
+    /// Text such as "7 items kept, 688 KB".
     private func summary(_ record: RemovalRecord) -> String {
         let held = record.held.isEmpty ? nil : "\(itemCountText(record.held.count)) kept, \(sizeText(record.heldSize))"
         let restored = record.entries.filter { $0.status == .restored }.count
@@ -156,6 +167,7 @@ private struct RecordCard: View {
             .compactMap { $0 }.joined(separator: ", ").ifEmpty("nothing moved")
     }
 
+    /// The state of a file in words.
     private func label(_ status: RemovedEntry.Status) -> String {
         switch status {
         case .held: return "Kept, can be undone"
@@ -167,5 +179,6 @@ private struct RecordCard: View {
 }
 
 private extension String {
+    /// Uses other text when this one is empty.
     func ifEmpty(_ other: String) -> String { isEmpty ? other : self }
 }

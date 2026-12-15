@@ -1,4 +1,10 @@
+// Removes an installed app together with its files.
+// The idea: scan once with the app and once as if it were gone. Whatever is a leftover only the second time
+// belongs to that app.
+
 import AppKit
+
+// MARK: - Plan
 
 /// An app and everything that only it uses.
 public struct UninstallPlan: Sendable {
@@ -16,6 +22,8 @@ public struct UninstallPlan: Sendable {
     }
 }
 
+// MARK: - Uninstaller
+
 /// Moves an installed app and its files into the holding folder.
 public struct Uninstaller: Sendable {
     public let scanner: LeftoverScanner
@@ -26,10 +34,13 @@ public struct Uninstaller: Sendable {
         self.store = store
     }
 
+    /// An error with a message the person can read.
     struct Problem: LocalizedError {
         let errorDescription: String?
         init(_ text: String) { errorDescription = text }
     }
+
+    // MARK: Choosing and planning
 
     /// Apps a person can remove here. Apple's apps, Sweep itself and Steam games are left out:
     /// macOS protects the first, and Steam removes its own games.
@@ -42,6 +53,7 @@ public struct Uninstaller: Sendable {
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
+    /// Places that hold services, which stop making sense without their app.
     private static let serviceLocations: Set<String> = ["Startup item", "Background service", "System helper"]
 
     /// Finds the app's files by asking what would become a leftover without it.
@@ -76,6 +88,8 @@ public struct Uninstaller: Sendable {
                              drivers: SystemParts.drivers(of: app))
     }
 
+    // MARK: Uninstalling
+
     /// Asks the app to quit, looks at the Mac again, and only moves chosen files that the fresh plan still lists.
     public func uninstall(_ app: KnownApp, files chosen: Set<String>) async throws -> CleanResult {
         // Startup items can reopen the app as soon as it quits, so they stop first.
@@ -87,6 +101,7 @@ public struct Uninstaller: Sendable {
         return try uninstall(app, files: chosen, inventory: InventoryBuilder.build(), isRunning: !Self.running(app).isEmpty)
     }
 
+    /// The checks and the move. Separate from the function above so tests can run it without real apps.
     func uninstall(_ app: KnownApp, files chosen: Set<String>, inventory: Inventory, isRunning: Bool) throws -> CleanResult {
         guard let current = Self.choices(in: inventory, home: home).first(where: { $0.path == app.path }),
               current.identifiers.first == app.identifiers.first else {
@@ -103,6 +118,8 @@ public struct Uninstaller: Sendable {
 
     /// Tests point this at a temporary folder.
     var home = NSHomeDirectory()
+
+    // MARK: Running apps
 
     /// The app and any helper that lives inside it.
     public static func running(_ app: KnownApp) -> [NSRunningApplication] {

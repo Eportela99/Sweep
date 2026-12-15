@@ -1,4 +1,9 @@
+// Finds parts of an app that are built into macOS, such as login screen plugins. Removing those the wrong way can
+// cause real trouble, so Sweep sends the person to the app's own uninstaller instead.
+
 import Foundation
+
+// MARK: - Reason to stop
 
 /// Parts of an app that are built into macOS and must not simply be moved away.
 public struct UninstallBlocker: Sendable, Hashable {
@@ -11,7 +16,11 @@ public struct UninstallBlocker: Sendable, Hashable {
     public var isHelperOff: Bool { uninstaller.map { SystemParts.isHelperOff(for: $0) } ?? false }
 }
 
+// MARK: - Checks
+
+/// Looks for parts that Sweep must not move.
 enum SystemParts {
+    /// The reason not to uninstall an app here, or nil when it is safe.
     static func blocker(for app: KnownApp, files: [LeftoverItem]) -> UninstallBlocker? {
         if !bundles(of: app, in: "/Library/Security/SecurityAgentPlugins").isEmpty {
             let own = uninstaller(files: files)
@@ -44,6 +53,7 @@ enum SystemParts {
         }
     }
 
+    /// Whether macOS is using a system extension from this app.
     private static func hasActiveSystemExtension(_ app: KnownApp) -> Bool {
         let database = NSDictionary(contentsOfFile: "/Library/SystemExtensions/db.plist")
         let extensions = database?["extensions"] as? [[String: Any]] ?? []
@@ -64,6 +74,7 @@ enum SystemParts {
         }
     }
 
+    /// Asks launchctl whether a background service is available.
     private static func isServiceLoaded(_ label: String) -> Bool {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
@@ -76,6 +87,7 @@ enum SystemParts {
         return process.terminationStatus == 0
     }
 
+    /// Looks for an uninstaller among the app's own files.
     private static func uninstaller(files: [LeftoverItem]) -> URL? {
         files.filter { $0.url.path.contains("/Application Support/") }
             .flatMap { InventoryBuilder.bundles(in: $0.url, depth: 2) }

@@ -1,4 +1,10 @@
+// Hand-written knowledge that can't be worked out from file names: odd names, shared parts and words that are too
+// common to mean anything.
+// To teach Sweep about a developer with strange file names, add a VendorRule here and a test in ClassifierTests.
+
 import Foundation
+
+// MARK: - Rule type
 
 /// Files that a developer names in ways no identifier would reveal.
 struct VendorRule: Sendable {
@@ -11,6 +17,7 @@ struct VendorRule: Sendable {
     /// Entry names that start with one of these, lowercased.
     let namePrefixes: [String]
 
+    /// Whether a file name fits this rule.
     func matches(_ entry: EntryName) -> Bool {
         let id = entry.core.lowercased()
         if identifierPrefixes.contains(where: { id == $0 || id.hasPrefix($0 + ".") }) { return true }
@@ -19,7 +26,11 @@ struct VendorRule: Sendable {
     }
 }
 
+// MARK: - The lists
+
+/// All the lists in one place, so adding to one needs no change in the code.
 enum Rules {
+    /// Developers whose files have names that hide who made them.
     static let vendors: [VendorRule] = [
         VendorRule(
             key: "adobe", name: "Adobe", identifierPrefixes: ["com.adobe", "regid.1986-12.com.adobe"],

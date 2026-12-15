@@ -1,5 +1,9 @@
+// Command-line tool that cleans one app's leftovers after asking, and can undo it.
+
 import Foundation
 import SweepCore
+
+// MARK: - Setup
 
 // Cleans the leftovers of one app, after asking. Files go to Sweep's holding folder and can be put back.
 let usage = """
@@ -11,6 +15,7 @@ usage: sweep-clean <app name>       move one app's leftovers to the holding fold
 let format = ByteCountFormatter()
 let arguments = Array(CommandLine.arguments.dropFirst())
 
+/// Prints one cleaning and the state of each file.
 func show(_ record: RemovalRecord) {
     print("\(record.id)  \(record.date.formatted())  \(record.appNames.joined(separator: ", "))")
     for entry in record.entries {
@@ -20,15 +25,20 @@ func show(_ record: RemovalRecord) {
     }
 }
 
+/// Prints a message and stops with an error code.
 func fail(_ text: String) -> Never {
     FileHandle.standardError.write(Data((text + "\n").utf8))
     exit(1)
 }
 
+// MARK: - Commands
+
 do {
     switch (arguments.first, arguments.count) {
+    // List past cleanings.
     case ("--history", 1):
         RemovalStore().records().forEach(show)
+    // Put files back.
     case ("--undo", 2), ("--undo", 3):
         guard let id = UUID(uuidString: arguments[1]) else { fail(usage) }
         let app = arguments.count == 3 ? arguments[2] : nil
@@ -37,6 +47,7 @@ do {
         if record.entries.isEmpty { fail("That cleaning has nothing from “\(app ?? "")”") }
         show(record)
         if !record.held.isEmpty { exit(1) }
+    // Anything else is the name of an app to clean.
     case (let name?, 1) where !name.hasPrefix("-"):
         let groups = LeftoverScanner().scan().groups.filter { $0.name.caseInsensitiveCompare(name) == .orderedSame }
         guard !groups.isEmpty else { fail("No leftovers found for “\(name)”") }

@@ -1,5 +1,10 @@
+// Tests for the decisions: which files are kept and which are leftovers.
+// Each test sets up made-up apps, asks a question and checks the answer. Run them all with: swift test
+
 import XCTest
 @testable import SweepCore
+
+// MARK: - Names
 
 /// Each case comes from a mistake that is easy to make on a real Mac.
 final class ClassifierTests: XCTestCase {
@@ -110,14 +115,18 @@ final class ClassifierTests: XCTestCase {
     }
 }
 
+// MARK: - Folders
+
 final class ScannerTests: XCTestCase {
     private var folder: URL!
 
+    // Runs before each test: makes an empty temporary folder.
     override func setUpWithError() throws {
         folder = FileManager.default.temporaryDirectory.appendingPathComponent("SweepTests-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: folder.appendingPathComponent("LaunchAgents"), withIntermediateDirectories: true)
     }
 
+    // Runs after each test: removes it again.
     override func tearDownWithError() throws { try FileManager.default.removeItem(at: folder) }
 
     private func write(_ path: String, _ data: Data = Data(repeating: 1, count: 5000)) throws {

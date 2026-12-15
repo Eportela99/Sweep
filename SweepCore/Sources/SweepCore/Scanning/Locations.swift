@@ -1,4 +1,9 @@
+// The list of folders Sweep looks in. A folder that is not listed here is never scanned, and nothing in it can be
+// cleaned.
+
 import Foundation
+
+// MARK: - Scan locations
 
 /// A folder where apps leave files.
 public struct ScanLocation: Sendable, Hashable {
@@ -13,6 +18,8 @@ public struct ScanLocation: Sendable, Hashable {
         self.acceptsPlainNames = acceptsPlainNames
     }
 
+    /// The folders where Mac apps usually leave files: first the person's own Library, then the one shared by
+    /// everyone on this Mac.
     public static func standard(home: String = NSHomeDirectory()) -> [ScanLocation] {
         let user = home + "/Library/"
         return [

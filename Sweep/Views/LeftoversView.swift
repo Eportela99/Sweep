@@ -1,6 +1,13 @@
+// The Leftovers page: the start screen, the results, the confirmation and the "left alone" list.
+// Views only describe what the screen looks like. They ask ScanModel to do things and never touch files
+// themselves.
+
 import SwiftUI
 import SweepCore
 
+// MARK: - Page
+
+/// Shows the start screen until there is a result.
 struct LeftoversView: View {
     @EnvironmentObject private var model: ScanModel
 
@@ -27,6 +34,9 @@ struct LeftoversView: View {
     }
 }
 
+// MARK: - Start screen
+
+/// Title, short explanation and the Scan button, or progress while scanning.
 private struct StartView: View {
     @EnvironmentObject private var model: ScanModel
 
@@ -90,8 +100,9 @@ private struct ScanningIcon: View {
     }
 }
 
-// MARK: Results
+// MARK: - Results
 
+/// The total, the color bar and a card for each app.
 private struct ResultsView: View {
     @EnvironmentObject private var model: ScanModel
     let report: ScanReport
@@ -123,6 +134,7 @@ private struct ResultsView: View {
         .sheet(isPresented: $showsLeftAlone) { LeftAloneView(entries: report.reviewableSkips) }
     }
 
+    /// Big total at the top, or a friendly message when there is nothing to clean.
     @ViewBuilder
     private var summary: some View {
         if report.groups.isEmpty {
@@ -143,6 +155,7 @@ private struct ResultsView: View {
         }
     }
 
+    /// One heading with the cards below it. Left out when it has no apps.
     @ViewBuilder
     private func section(_ title: String, _ text: String, _ confidence: Confidence) -> some View {
         let groups = Array(report.groups.enumerated()).filter { $0.element.confidence == confidence }
@@ -156,6 +169,7 @@ private struct ResultsView: View {
         }
     }
 
+    /// The floating bar with the Clean button. It appears once something is ticked.
     private var actionBar: some View {
         let items = model.tickedGroups.flatMap(\.items)
         return HStack(spacing: 12) {
@@ -199,6 +213,9 @@ private struct SizeBar: View {
     }
 }
 
+// MARK: - Cards and rows
+
+/// One app's leftovers. Click to open it and see the files.
 private struct GroupCard: View {
     @EnvironmentObject private var model: ScanModel
     let group: LeftoverGroup
@@ -246,8 +263,10 @@ private struct GroupCard: View {
     }
 }
 
+/// One file: checkbox, name, folder, reason, size and a Finder button. Also used on the Uninstall page.
 struct ItemRow: View {
     let item: LeftoverItem
+    // @Binding is a two-way link to a value stored elsewhere, here the ticked files in the model.
     @Binding var isTicked: Bool
     var canTick = true
     let reveal: () -> Void
@@ -291,6 +310,9 @@ struct ItemRow: View {
     }
 }
 
+// MARK: - Sheets
+
+/// Lists what Sweep decided to keep, and why.
 private struct LeftAloneView: View {
     @Environment(\.dismiss) private var dismiss
     let entries: [SkippedEntry]
@@ -360,6 +382,7 @@ struct ConfirmView: View {
     }
 }
 
+/// One file in a confirmation list.
 struct ConfirmRow: View {
     let item: LeftoverItem
 
@@ -373,6 +396,8 @@ struct ConfirmRow: View {
         }
     }
 }
+
+// MARK: - Animation
 
 extension Animation {
     /// The system's short spring where there is one.

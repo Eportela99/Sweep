@@ -1,10 +1,16 @@
+// Spots game saves and documents inside leftovers, so the app can warn before something irreplaceable is removed.
+// It goes by file and folder names only and never reads the contents.
+
 import Foundation
+
+// MARK: - Kinds
 
 /// Things a person made, which can't be downloaded again like a cache can.
 public enum PersonalFiles: String, Sendable, Codable, CaseIterable {
     case gameSaves
     case documents
 
+    /// The kind in words.
     public var label: String {
         switch self {
         case .gameSaves: return "game saves"
@@ -17,12 +23,17 @@ public enum PersonalFiles: String, Sendable, Codable, CaseIterable {
         allCases.filter(kinds.contains).map(\.label).joined(separator: " and ")
     }
 
+    // MARK: What to look for
+
+    // Folder names and file endings that usually mean a saved game or a document.
     private static let saveFolders: Set<String> = ["save", "saves", "savedata", "savegame", "savegames", "savedgame", "savedgames", "savefiles"]
     private static let saveTypes: Set<String> = ["sav", "save", "savegame", "lsv"]
     private static let documentTypes: Set<String> = [
         "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pages", "numbers", "odt", "ods", "odp", "pdf", "rtf",
         "psd", "psb", "ai", "indd", "sketch", "afdesign", "afphoto", "blend", "logicx", "band", "prproj", "aep",
     ]
+
+    // MARK: Checking
 
     /// Judges one file by its path inside a leftover. `parts` starts with the leftover's own name.
     static func kind(of parts: [String]) -> PersonalFiles? {

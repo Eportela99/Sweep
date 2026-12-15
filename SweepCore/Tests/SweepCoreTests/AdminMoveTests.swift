@@ -1,10 +1,17 @@
+// Tests for the administrator script. They run the real script on temporary folders without a password.
+// Never use AdminShell.system in a test: it would show a real password window.
+
 import XCTest
 @testable import SweepCore
+
+// MARK: - Stand-in
 
 extension AdminShell {
     /// For tests that must never ask for a password.
     static let unavailable = AdminShell { _, _ in throw Failed(errorDescription: "No administrator in tests") }
 }
+
+// MARK: - Tests
 
 /// Runs the real administrator script in a temporary folder, as an ordinary user.
 final class AdminMoveTests: XCTestCase {

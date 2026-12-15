@@ -1,5 +1,10 @@
+// Command-line tool that prints what Sweep would find. It only reads, so it is the safest way to try out a change
+// to the scanner.
+
 import Foundation
 import SweepCore
+
+// MARK: - With --app: what uninstalling would remove
 
 // Prints what the scanner finds. Reads only.
 // With --app, prints what uninstalling an app would remove.
@@ -21,6 +26,8 @@ if let index = CommandLine.arguments.firstIndex(of: "--app"), index + 1 < Comman
     if !plan.drivers.isEmpty { print("Left in place: \(plan.drivers.joined(separator: ", "))") }
     exit(0)
 }
+
+// MARK: - Without --app: all leftovers
 
 let showSkipped = CommandLine.arguments.contains("--skipped")
 let report = LeftoverScanner().scan()
